@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Portal - Student Attendance System</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .pro-card {
+            position: relative;
+            background: rgba(255, 255, 255, 0.96);
+            backdrop-filter: blur(16px);
+            box-shadow: 0 20px 50px -10px rgba(0, 0, 0, 0.5),
+                        0 0 30px rgba(220, 38, 38, 0.15),
+                        0 0 15px rgba(6, 182, 212, 0.15);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .pro-card::before {
+            content: '';
+            position: absolute;
+            inset: -1px;
+            border-radius: 1.05rem;
+            background: linear-gradient(135deg, rgba(220, 38, 38, 0.4), rgba(255, 255, 255, 0.2), rgba(6, 182, 212, 0.3));
+            z-index: -1;
+            opacity: 0.85;
+        }
+
+        .custom-input:focus {
+            background-color: #ffffff;
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+        }
+    </style>
+</head>
+<body class="relative min-h-screen flex items-center justify-center bg-slate-950 p-4 lg:p-0 overflow-hidden">
+
+    <!-- BACKGROUND IMAGE MULA SA STATIC/UPLOADS/SCHOOL_BG.JPG -->
+    <div class="absolute inset-0 z-0">
+        <img src="{{ url_for('static', filename='uploads/school_bg.jpg') }}" alt="CSU Background" class="w-full h-full object-cover">
+        <div class="absolute inset-0 bg-gradient-to-tr from-slate-950/85 via-red-950/70 to-slate-900/75 backdrop-blur-[1px]"></div>
+    </div>
+
+    <div class="relative z-10 w-full max-w-6xl mx-auto flex flex-col lg:flex-row items-center justify-between p-4 lg:p-8 min-h-screen">
+        
+        <!-- KALIWA: Branding -->
+        <div class="w-full lg:w-7/12 text-white mb-8 lg:mb-0 lg:pr-8 text-center lg:text-left">
+            <div class="flex justify-center lg:justify-start items-center mb-6 space-x-3">
+                <div class="inline-flex items-center justify-center w-20 h-20 bg-red-600/90 text-white rounded-full shadow-2xl shadow-red-600/50 border-2 border-red-400">
+                    <i class="fa-solid fa-graduation-cap text-4xl"></i>
+                </div>
+            </div>
+            
+            <h1 class="text-2xl sm:text-3xl lg:text-3xl xl:text-4xl font-black tracking-wide uppercase mb-4 text-white drop-shadow-md whitespace-nowrap">
+                STUDENT ATTENDANCE SYSTEM
+            </h1>
+
+            <div class="inline-block border-t border-red-500/50 pt-3 mt-2">
+                <p class="text-sm text-red-300 font-semibold tracking-wide italic">Smarter Attendance. A Brighter Future.</p>
+            </div>
+        </div>
+
+        <!-- KANAN: Forms Card -->
+        <div class="pro-card w-full lg:w-5/12 max-w-md rounded-2xl p-6 sm:p-8">
+            
+            <!-- Tabs (Login / Create Account Switcher) -->
+            <div class="flex border-b border-slate-200/80 mb-6">
+                <button type="button" id="tab-login-btn" onclick="switchTab('login')" class="w-1/2 pb-3 text-sm font-bold text-red-600 border-b-2 border-red-600 text-center transition-all">Login</button>
+                <button type="button" id="tab-register-btn" onclick="switchTab('register')" class="w-1/2 pb-3 text-sm font-semibold text-slate-400 hover:text-slate-600 text-center transition-all">Create Account</button>
+            </div>
+
+            <!-- Flash Messages -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="mb-4 space-y-2">
+                        {% for category, message in messages %}
+                            {% set bg_color = 'bg-green-50 text-green-800 border-green-200' if category == 'success' else ('bg-amber-50 text-amber-800 border-amber-200' if category == 'warning' else 'bg-red-50 text-red-800 border-red-200') %}
+                            <div class="p-3 text-xs rounded-xl border flex items-center shadow-sm {{ bg_color }}">
+                                <i class="fa-solid fa-circle-info mr-2"></i>
+                                <span>{{ message }}</span>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <!-- 1. LOGIN FORM -->
+            <div id="form-login">
+                <div class="text-center mb-6">
+                    <h2 class="text-xl font-bold text-slate-800 tracking-tight">Welcome Back!</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Sign in to your account</p>
+                </div>
+
+                <form method="POST" action="{{ url_for('login') }}" class="space-y-4">
+                    <input type="hidden" name="role" id="selected_role" value="Administrator">
+
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400"><i class="fa-solid fa-user text-sm"></i></span>
+                        <input type="text" name="username" required class="custom-input w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-red-600 transition-all placeholder:text-slate-400" placeholder="Username">
+                    </div>
+
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400"><i class="fa-solid fa-lock text-sm"></i></span>
+                        <input type="password" id="login-password" name="password" required class="custom-input w-full pl-10 pr-10 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-red-600 transition-all placeholder:text-slate-400" placeholder="Password">
+                        <button type="button" onclick="togglePassword('login-password', 'login-eye')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600">
+                            <i id="login-eye" class="fa-solid fa-eye text-xs"></i>
+                        </button>
+                    </div>
+
+                    <button type="submit" class="w-full py-3 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-semibold rounded-xl shadow-lg shadow-red-600/30 transition-all text-sm active:scale-[0.99]">Login</button>
+                </form>
+
+                <!-- Role Selection Buttons -->
+                <div class="grid grid-cols-3 gap-2 mt-6 pt-5 border-t border-slate-100">
+                    <button type="button" onclick="setRole('Administrator')" class="role-btn p-2.5 rounded-xl border border-red-500 bg-red-50/80 flex flex-col items-center justify-center transition-all hover:shadow-sm">
+                        <i class="fa-solid fa-user-shield text-red-600 text-sm mb-1"></i>
+                        <span class="text-[10px] font-bold text-slate-700">Administrator</span>
+                    </button>
+                    <button type="button" onclick="setRole('Instructor')" class="role-btn p-2.5 rounded-xl border border-slate-200 hover:border-red-300 bg-slate-50/80 flex flex-col items-center justify-center transition-all hover:shadow-sm">
+                        <i class="fa-solid fa-chalkboard-user text-slate-500 text-sm mb-1"></i>
+                        <span class="text-[10px] font-bold text-slate-700">Instructor</span>
+                    </button>
+                    <button type="button" onclick="setRole('Student')" class="role-btn p-2.5 rounded-xl border border-slate-200 hover:border-red-300 bg-slate-50/80 flex flex-col items-center justify-center transition-all hover:shadow-sm">
+                        <i class="fa-solid fa-user-graduate text-slate-500 text-sm mb-1"></i>
+                        <span class="text-[10px] font-bold text-slate-700">Student</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 2. CREATE ACCOUNT FORM (MAY STRONG PASSWORD VALIDATION) -->
+            <div id="form-register" class="hidden">
+                <div class="text-center mb-4">
+                    <h2 class="text-xl font-bold text-slate-800 tracking-tight">Register Portal</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Create a secure system account</p>
+                </div>
+
+                <form method="POST" action="{{ url_for('register_account') }}" onsubmit="return validateRegisterForm()" class="space-y-3">
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400"><i class="fa-solid fa-user text-sm"></i></span>
+                        <input type="text" id="reg-username" name="username" required minlength="5" class="custom-input w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-red-600 transition-all placeholder:text-slate-400" placeholder="Username (Min. 5 chars)">
+                    </div>
+
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400"><i class="fa-solid fa-lock text-sm"></i></span>
+                        <input type="password" id="reg-password" name="password" required onkeyup="checkPasswordStrength()" class="custom-input w-full pl-10 pr-10 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-red-600 transition-all placeholder:text-slate-400" placeholder="Strong Password">
+                        <button type="button" onclick="togglePassword('reg-password', 'reg-eye')" class="absolute inset-y-0 right-0 pr-3 flex items-center text-slate-400 hover:text-slate-600">
+                            <i id="reg-eye" class="fa-solid fa-eye text-xs"></i>
+                        </button>
+                    </div>
+
+                    <!-- Password Requirement Checklist -->
+                    <div class="text-[11px] space-y-1 bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-slate-500">
+                        <p id="req-length" class="flex items-center"><i class="fa-solid fa-circle-xmark text-red-500 mr-1.5"></i> Minimum 8 characters</p>
+                        <p id="req-upper" class="flex items-center"><i class="fa-solid fa-circle-xmark text-red-500 mr-1.5"></i> May Upper & Lowercase letter</p>
+                        <p id="req-num" class="flex items-center"><i class="fa-solid fa-circle-xmark text-red-500 mr-1.5"></i> May Numero at Special char (@#$!%)</p>
+                    </div>
+
+                    <div class="relative">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400"><i class="fa-solid fa-shield-halved text-sm"></i></span>
+                        <select name="role" class="custom-input w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-red-600 transition-all cursor-pointer">
+                            <option value="Administrator">Administrator</option>
+                            <option value="Instructor">Instructor</option>
+                            <option value="Student">Student</option>
+                        </select>
+                    </div>
+
+                    <button type="submit" class="w-full py-3 bg-gradient-to-r from-red-600 to-red-700 hover:from-red-700 hover:to-red-800 text-white font-semibold rounded-xl shadow-lg shadow-red-600/30 transition-all text-sm active:scale-[0.99]">Register Account</button>
+                </form>
+            </div>
+
+        </div>
+
+    </div>
+
+    <div class="absolute bottom-2 left-0 right-0 text-center z-10">
+        <p class="text-[11px] text-slate-300 drop-shadow">© 2026. All rights reserved.</p>
+    </div>
+
+    <script>
+        function switchTab(tab) {
+            let loginForm = document.getElementById('form-login');
+            let regForm = document.getElementById('form-register');
+            let loginBtn = document.getElementById('tab-login-btn');
+            let regBtn = document.getElementById('tab-register-btn');
+
+            if (tab === 'login') {
+                loginForm.classList.remove('hidden');
+                regForm.classList.add('hidden');
+                loginBtn.className = "w-1/2 pb-3 text-sm font-bold text-red-600 border-b-2 border-red-600 text-center transition-all";
+                regBtn.className = "w-1/2 pb-3 text-sm font-semibold text-slate-400 hover:text-slate-600 text-center transition-all";
+            } else {
+                loginForm.classList.add('hidden');
+                regForm.classList.remove('hidden');
+                regBtn.className = "w-1/2 pb-3 text-sm font-bold text-red-600 border-b-2 border-red-600 text-center transition-all";
+                loginBtn.className = "w-1/2 pb-3 text-sm font-semibold text-slate-400 hover:text-slate-600 text-center transition-all";
+            }
+        }
+
+        function setRole(roleName) {
+            document.getElementById('selected_role').value = roleName;
+            let buttons = document.querySelectorAll('.role-btn');
+            buttons.forEach(btn => {
+                btn.classList.remove('border-red-500', 'bg-red-50/80');
+                btn.classList.add('border-slate-200', 'bg-slate-50/80');
+                let icon = btn.querySelector('i');
+                icon.classList.remove('text-red-600');
+                icon.classList.add('text-slate-500');
+            });
+            event.currentTarget.classList.remove('border-slate-200', 'bg-slate-50/80');
+            event.currentTarget.classList.add('border-red-500', 'bg-red-50/80');
+            event.currentTarget.querySelector('i').classList.remove('text-slate-500');
+            event.currentTarget.querySelector('i').classList.add('text-red-600');
+        }
+
+        function togglePassword(inputId, eyeId) {
+            let passInput = document.getElementById(inputId);
+            let eyeIcon = document.getElementById(eyeId);
+            if (passInput.type === 'password') {
+                passInput.type = 'text';
+                eyeIcon.classList.replace('fa-eye', 'fa-eye-slash');
+            } else {
+                passInput.type = 'password';
+                eyeIcon.classList.replace('fa-eye-slash', 'fa-eye');
+            }
+        }
+
+        function checkPasswordStrength() {
+            let pass = document.getElementById('reg-password').value;
+            
+            let reqLength = document.getElementById('req-length');
+            if (pass.length >= 8) {
+                reqLength.innerHTML = '<i class="fa-solid fa-circle-check text-green-600 mr-1.5"></i> Minimum 8 characters';
+                reqLength.classList.add('text-green-700');
+            } else {
+                reqLength.innerHTML = '<i class="fa-solid fa-circle-xmark text-red-500 mr-1.5"></i> Minimum 8 characters';
+                reqLength.classList.remove('text-green-700');
+            }
+
+            let reqUpper = document.getElementById('req-upper');
+            if (/[A-Z]/.test(pass) && /[a-z]/.test(pass)) {
+                reqUpper.innerHTML = '<i class="fa-solid fa-circle-check text-green-600 mr-1.5"></i> May Upper & Lowercase letter';
+                reqUpper.classList.add('text-green-700');
+            } else {
+                reqUpper.innerHTML = '<i class="fa-solid fa-circle-xmark text-red-500 mr-1.5"></i> May Upper & Lowercase letter';
+                reqUpper.classList.remove('text-green-700');
+            }
+
+            let reqNum = document.getElementById('req-num');
+            if (/\d/.test(pass) && /[@$!%*?&]/.test(pass)) {
+                reqNum.innerHTML = '<i class="fa-solid fa-circle-check text-green-600 mr-1.5"></i> May Numero at Special char (@#$!%)';
+                reqNum.classList.add('text-green-700');
+            } else {
+                reqNum.innerHTML = '<i class="fa-solid fa-circle-xmark text-red-500 mr-1.5"></i> May Numero at Special char (@#$!%)';
+                reqNum.classList.remove('text-green-700');
+            }
+        }
+
+        function validateRegisterForm() {
+            let username = document.getElementById('reg-username').value;
+            let pass = document.getElementById('reg-password').value;
+
+            if (username.length < 5) {
+                alert('Ang username ay dapat hindi bababa sa 5 characters.');
+                return false;
+            }
+
+            let strongRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$/;
+            if (!strongRegex.test(pass)) {
+                alert('Mangyaring sundin ang matibay na password rules (8+ chars, Uppercase, Lowercase, Number, at Special symbol).');
+                return false;
+            }
+
+            return true;
+        }
+    </script>
+</body>
+</html>
