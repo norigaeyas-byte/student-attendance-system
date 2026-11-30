@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Face Registration - CETC Department</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #fff5f7 50%, #f0f9ff 100%);
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(226, 232, 240, 0.85);
+            box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.04), 0 2px 6px -1px rgba(244, 63, 94, 0.04);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="text-slate-700 flex h-screen overflow-hidden">
+
+    <!-- LIGHT SIDEBAR -->
+    <aside class="w-64 bg-white/95 backdrop-blur-md text-slate-600 flex flex-col justify-between p-4 flex-shrink-0 shadow-sm relative z-20 border-r border-rose-100/90">
+        <div>
+            <div class="flex items-center gap-3 px-3 py-4 mb-6 border-b border-rose-100">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-rose-500 to-pink-500 flex items-center justify-center text-white shadow-sm shadow-rose-200">
+                    <i class="fa-solid fa-graduation-cap text-lg"></i>
+                </div>
+                <div>
+                    <span class="font-extrabold text-base text-slate-800 block tracking-tight">CETC Attendance</span>
+                    <span class="text-[9px] bg-rose-50 text-rose-600 font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider border border-rose-200/80">
+                        {{ current_user.role if current_user.is_authenticated else 'Administrator' }}
+                    </span>
+                </div>
+            </div>
+
+            <nav class="space-y-1.5">
+                <a href="{{ url_for('dashboard') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-house text-base w-5 text-rose-500"></i> Dashboard
+                </a>
+                <a href="{{ url_for('register_face') }}" class="flex items-center gap-3.5 px-4 py-3 bg-gradient-to-r from-rose-500 to-pink-500 text-white rounded-2xl font-semibold shadow-sm shadow-rose-200 transition text-sm">
+                    <i class="fa-solid fa-face-smile text-base w-5"></i> Face Registration
+                </a>
+                <a href="{{ url_for('faculty') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-chalkboard-user text-base w-5 text-violet-500"></i> Faculty Management
+                </a>
+                <a href="{{ url_for('students') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-user-group text-base w-5 text-emerald-500"></i> Students
+                </a>
+                <a href="{{ url_for('attendance_scan') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-camera-retro text-base w-5 text-sky-500"></i> Live Attendance Scan
+                </a>
+                <a href="{{ url_for('schedules_page') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-calendar-days text-base w-5 text-amber-500"></i> Class Schedules
+                </a>
+                <a href="{{ url_for('reports') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-file-invoice text-base w-5 text-indigo-500"></i> Attendance Reports
+                </a>
+            </nav>
+        </div>
+
+        <div class="pt-4 border-t border-rose-100">
+            <a href="{{ url_for('logout') }}" class="flex items-center justify-between px-4 py-3 bg-rose-50/80 hover:bg-rose-100/80 text-rose-600 rounded-2xl transition text-sm font-semibold border border-rose-200/70">
+                <span class="truncate">@{{ current_user.username if current_user.is_authenticated else 'admin' }}</span>
+                <i class="fa-solid fa-right-from-bracket"></i>
+            </a>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 overflow-y-auto p-6 sm:p-8 flex flex-col custom-scrollbar">
+        <div class="flex flex-wrap justify-between items-center gap-4 mb-6 pb-4 border-b border-slate-200/70">
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-800 tracking-tight">Student Face Registration</h1>
+                <p class="text-xs text-slate-500">Multi-Frame Enrollment Connected to Student Directory • Anti-Photobomber Guard Active</p>
+            </div>
+            <div class="glass-card px-4 py-2 rounded-2xl flex items-center gap-2 text-xs font-bold text-rose-600">
+                <i class="fa-solid fa-shield-halved"></i> 1 Face Only Guard
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1">
+            <!-- LIVE CAMERA PREVIEW & ANTI-PHOTOBOMBER DETECTOR -->
+            <div class="lg:col-span-2 glass-card p-6 rounded-3xl flex flex-col items-center justify-between bg-gradient-to-b from-white to-rose-50/25">
+                <div id="regCameraBox" class="relative w-full max-w-xl aspect-video bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center border-4 border-rose-400/90 transition-all duration-300 shadow-lg">
+                    <video id="regVideo" autoplay playsinline muted class="w-full h-full object-cover"></video>
+                    <canvas id="regOverlayCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+                    <div class="absolute top-3 left-3 right-3 flex justify-between items-center pointer-events-none z-10">
+                        <span id="faceCountBadge" class="bg-slate-900/85 backdrop-blur-md text-white px-3 py-1.5 rounded-full text-[11px] font-bold border border-white/15">
+                            Faces Detected: 0
+                        </span>
+                        <span id="stabilityBadge" class="bg-slate-900/85 backdrop-blur-md text-rose-200 px-3 py-1.5 rounded-full text-[11px] font-bold border border-white/15">
+                            Camera Off
+                        </span>
+                    </div>
+
+                    <div class="absolute bottom-3 left-3 right-3 text-center pointer-events-none z-10">
+                        <span id="regStatusBanner" class="inline-block bg-slate-900/85 backdrop-blur-md text-white px-4 py-2 rounded-full text-[11px] font-bold tracking-wider uppercase border border-white/20 shadow-md">
+                            BUKSAN ANG CAMERA AT TUMAPAT NANG MAG-ISA.
+                        </span>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-4 mt-5 w-full max-w-xl justify-center">
+                    <button type="button" onclick="startRegCamera()" class="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-bold px-6 py-3 rounded-2xl text-xs transition shadow-sm shadow-emerald-200 flex items-center gap-2 cursor-pointer active:scale-95">
+                        <i class="fa-solid fa-play"></i> Start Camera
+                    </button>
+                    <button type="button" onclick="stopRegCamera()" class="bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white font-bold px-6 py-3 rounded-2xl text-xs transition shadow-sm shadow-rose-200 flex items-center gap-2 cursor-pointer active:scale-95">
+                        <i class="fa-solid fa-stop"></i> Stop Camera
+                    </button>
+                </div>
+
+                <div class="w-full max-w-xl mt-4 bg-white/80 border border-slate-200/80 rounded-2xl p-3.5 grid grid-cols-3 gap-2 text-center text-[11px]">
+                    <div class="p-2 rounded-xl bg-slate-50">
+                        <p class="text-slate-400 font-bold uppercase text-[9px]">Photobomber Check</p>
+                        <p id="chkSingleFace" class="font-extrabold text-slate-600 mt-0.5">Waiting</p>
+                    </div>
+                    <div class="p-2 rounded-xl bg-slate-50">
+                        <p class="text-slate-400 font-bold uppercase text-[9px]">Face Position</p>
+                        <p id="chkFaceCenter" class="font-extrabold text-slate-600 mt-0.5">Waiting</p>
+                    </div>
+                    <div class="p-2 rounded-xl bg-slate-50">
+                        <p class="text-slate-400 font-bold uppercase text-[9px]">Multi-Frame Scan</p>
+                        <p id="chkMultiSample" class="font-extrabold text-slate-600 mt-0.5">3 Frames Ready</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- STUDENT REGISTRATION FORM -->
+            <div class="glass-card p-6 rounded-3xl flex flex-col justify-between">
+                <div>
+                    <div class="flex items-center gap-3 mb-4">
+                        <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 border border-rose-200/70 flex items-center justify-center text-sm font-bold">
+                            <i class="fa-solid fa-id-card"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-sm">Student Details</h3>
+                            <p class="text-[11px] text-slate-400">Auto-redirects to Student Directory after save</p>
+                        </div>
+                    </div>
+
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">Student ID *</label>
+                            <input type="text" id="regStudentId" placeholder="e.g. 2026-00105" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-2xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 focus:outline-none bg-slate-50/80 focus:bg-white">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">First Name *</label>
+                                <input type="text" id="regFirstName" placeholder="Juan" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-2xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 focus:outline-none bg-slate-50/80 focus:bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">Last Name *</label>
+                                <input type="text" id="regLastName" placeholder="Dela Cruz" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-2xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 focus:outline-none bg-slate-50/80 focus:bg-white">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2.5">
+                            <div>
+                                <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">Course</label>
+                                <input type="text" id="regCourse" value="BSCS" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-2xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 focus:outline-none bg-slate-50/80 focus:bg-white">
+                            </div>
+                            <div>
+                                <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">Year & Section</label>
+                                <select id="regYearSection" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-2xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 focus:outline-none bg-slate-50/80 focus:bg-white">
+                                    <option value="BSCS 1-A">BSCS 1-A</option>
+                                    <option value="BSCS 1-B">BSCS 1-B</option>
+                                    <option value="BSCS 1-C">BSCS 1-C</option>
+                                    <option value="BSCS 2-A">BSCS 2-A</option>
+                                    <option value="BSCS 2-B">BSCS 2-B</option>
+                                    <option value="BSCS 2-C">BSCS 2-C</option>
+                                    <option value="BSCS 3-A">BSCS 3-A</option>
+                                    <option value="BSCS 3-B">BSCS 3-B</option>
+                                    <option value="BSCS 3-C">BSCS 3-C</option>
+                                    <option value="BSCS 4-A">BSCS 4-A</option>
+                                    <option value="BSCS 4-B">BSCS 4-B</option>
+                                    <option value="BSCS 4-C" selected>BSCS 4-C</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">Gender</label>
+                            <select id="regGender" class="w-full px-3.5 py-2.5 border border-slate-200 rounded-2xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 focus:outline-none bg-slate-50/80 focus:bg-white">
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                            </select>
+                        </div>
+
+                        <button id="registerBtn" type="button" onclick="captureAndRegisterFace()" class="w-full mt-2 bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 disabled:opacity-50 disabled:cursor-not-allowed text-white font-bold py-3.5 rounded-2xl text-xs transition shadow-sm shadow-rose-200 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]">
+                            <i class="fa-solid fa-camera"></i> <span id="registerBtnText">Capture & Register Face (3-Frame Stable)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- FEEDBACK ALERT -->
+                <div id="regFeedbackBox" class="hidden mt-4 p-3.5 rounded-2xl text-xs border flex items-start gap-2.5">
+                    <i id="regFeedbackIcon" class="fa-solid fa-circle-info text-sm mt-0.5"></i>
+                    <span id="regFeedbackMsg" class="font-bold leading-relaxed"></span>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        let regStream = null;
+        let regModelsLoaded = false;
+        let regDetectTimer = null;
+        let isRegistering = false;
+        let validSingleFaceReady = false;
+        const STUDENT_DIRECTORY_URL = "{{ url_for('students') }}";
+
+        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
+
+        async function loadRegModels() {
+            if (regModelsLoaded || typeof faceapi === 'undefined') return;
+            try {
+                await Promise.all([
+                    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+                    faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL)
+                ]);
+                regModelsLoaded = true;
+            } catch (e) {
+                console.warn("Face-api models could not load:", e);
+            }
+        }
+
+        function playTone(type) {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const ctx = new AudioContext();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                if (type === 'success') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(600, ctx.currentTime);
+                    osc.frequency.setValueAtTime(900, ctx.currentTime + 0.12);
+                } else {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(210, ctx.currentTime);
+                    osc.frequency.setValueAtTime(140, ctx.currentTime + 0.15);
+                }
+                gain.gain.setValueAtTime(0.18, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.32);
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.32);
+            } catch (e) {}
+        }
+
+        function showRegAlert(type, message) {
+            const box = document.getElementById('regFeedbackBox');
+            const icon = document.getElementById('regFeedbackIcon');
+            const msg = document.getElementById('regFeedbackMsg');
+            box.classList.remove('hidden');
+            if (type === 'success') {
+                box.className = "mt-4 p-3.5 rounded-2xl text-xs border bg-emerald-50 border-emerald-200 text-emerald-800 flex items-start gap-2.5";
+                icon.className = "fa-solid fa-circle-check text-sm mt-0.5 text-emerald-600";
+            } else {
+                box.className = "mt-4 p-3.5 rounded-2xl text-xs border bg-rose-50 border-rose-200 text-rose-800 flex items-start gap-2.5";
+                icon.className = "fa-solid fa-triangle-exclamation text-sm mt-0.5 text-rose-600";
+            }
+            msg.innerText = message;
+        }
+
+        function startRegDetectionLoop() {
+            stopRegDetectionLoop();
+            const video = document.getElementById('regVideo');
+            const canvas = document.getElementById('regOverlayCanvas');
+            const boxEl = document.getElementById('regCameraBox');
+            const banner = document.getElementById('regStatusBanner');
+            const countBadge = document.getElementById('faceCountBadge');
+            const stabBadge = document.getElementById('stabilityBadge');
+            const chkSingle = document.getElementById('chkSingleFace');
+            const chkCenter = document.getElementById('chkFaceCenter');
+
+            regDetectTimer = setInterval(async () => {
+                if (!regStream || !video || video.readyState < 2 || !canvas) return;
+
+                const rect = canvas.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+                canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                if (!regModelsLoaded) {
+                    validSingleFaceReady = true;
+                    return;
+                }
+
+                const vidW = video.videoWidth || 640;
+                const vidH = video.videoHeight || 480;
+                const scaleX = canvas.width / vidW;
+                const scaleY = canvas.height / vidH;
+
+                const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 256, scoreThreshold: 0.45 });
+                const detections = await faceapi.detectAllFaces(video, options).withFaceLandmarks();
+
+                countBadge.innerText = `Faces Detected: ${detections.length}`;
+
+                if (detections.length === 0) {
+                    validSingleFaceReady = false;
+                    boxEl.className = "relative w-full max-w-xl aspect-video bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center border-4 border-amber-400 transition-all duration-200 shadow-lg";
+                    banner.innerText = "WALANG MUKHA NA NAKITA. TUMAPAT SA CAMERA.";
+                    banner.className = "inline-block bg-slate-900/85 backdrop-blur-md text-amber-200 px-4 py-2 rounded-full text-[11px] font-bold tracking-wider uppercase border border-amber-400/40 shadow-md";
+                    stabBadge.innerText = "No Face";
+                    chkSingle.innerText = "No Face";
+                    chkSingle.className = "font-extrabold text-amber-600 mt-0.5";
+                    chkCenter.innerText = "Waiting";
+                    chkCenter.className = "font-extrabold text-slate-500 mt-0.5";
+                    return;
+                }
+
+                if (detections.length > 1) {
+                    validSingleFaceReady = false;
+                    boxEl.className = "relative w-full max-w-xl aspect-video bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center border-4 border-rose-600 transition-all duration-200 shadow-lg";
+                    banner.innerText = "PHOTOBOMBER DETECTED! PAALISIN MUNA ANG IBANG TAO SA LIKOD.";
+                    banner.className = "inline-block bg-rose-600 text-white px-4 py-2 rounded-full text-[11px] font-bold tracking-wider uppercase border border-white/30 shadow-md";
+                    stabBadge.innerText = "Blocked (2+ Faces)";
+                    chkSingle.innerText = "Photobomber!";
+                    chkSingle.className = "font-extrabold text-rose-600 mt-0.5";
+                    chkCenter.innerText = "Blocked";
+                    chkCenter.className = "font-extrabold text-rose-600 mt-0.5";
+
+                    detections.forEach((d, idx) => {
+                        const b = d.detection.box;
+                        ctx.strokeStyle = idx === 0 ? '#fbbf24' : '#f43f5e';
+                        ctx.lineWidth = 3 * dpr;
+                        ctx.strokeRect(b.x * scaleX, b.y * scaleY, b.width * scaleX, b.height * scaleY);
+                    });
+                    return;
+                }
+
+                const det = detections[0];
+                const b = det.detection.box;
+                const fx = b.x * scaleX;
+                const fy = b.y * scaleY;
+                const fw = b.width * scaleX;
+                const fh = b.height * scaleY;
+
+                const faceCenterX = (b.x + b.width * 0.5) / vidW;
+                const faceCenterY = (b.y + b.height * 0.5) / vidH;
+                const isCentered = (faceCenterX >= 0.25 && faceCenterX <= 0.75 && faceCenterY >= 0.20 && faceCenterY <= 0.80);
+                const isBigEnough = (b.width >= 110 && b.height >= 110);
+
+                if (!isCentered || !isBigEnough) {
+                    validSingleFaceReady = false;
+                    boxEl.className = "relative w-full max-w-xl aspect-video bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center border-4 border-amber-400 transition-all duration-200 shadow-lg";
+                    banner.innerText = !isBigEnough ? "LUMAPIT NANG KAUNTI SA CAMERA." : "IGITNA ANG MUKHA SA FRAME.";
+                    banner.className = "inline-block bg-slate-900/85 backdrop-blur-md text-amber-200 px-4 py-2 rounded-full text-[11px] font-bold tracking-wider uppercase border border-amber-400/40 shadow-md";
+                    stabBadge.innerText = "Adjust Position";
+                    chkSingle.innerText = "1 Face OK";
+                    chkSingle.className = "font-extrabold text-emerald-600 mt-0.5";
+                    chkCenter.innerText = !isBigEnough ? "Too Far" : "Off-Center";
+                    chkCenter.className = "font-extrabold text-amber-600 mt-0.5";
+
+                    ctx.strokeStyle = '#fbbf24';
+                    ctx.lineWidth = 2.5 * dpr;
+                    ctx.strokeRect(fx, fy, fw, fh);
+                    return;
+                }
+
+                validSingleFaceReady = true;
+                boxEl.className = "relative w-full max-w-xl aspect-video bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center border-4 border-emerald-500 transition-all duration-200 shadow-lg";
+                banner.innerText = "HANDA NA! 1 MUKHA LANG ANG NAKITA — I-CLICK ANG CAPTURE & REGISTER.";
+                banner.className = "inline-block bg-emerald-600 text-white px-4 py-2 rounded-full text-[11px] font-bold tracking-wider uppercase border border-white/20 shadow-md";
+                stabBadge.innerText = "Stable & Clear";
+                chkSingle.innerText = "1 Face OK";
+                chkSingle.className = "font-extrabold text-emerald-600 mt-0.5";
+                chkCenter.innerText = "Centered OK";
+                chkCenter.className = "font-extrabold text-emerald-600 mt-0.5";
+
+                ctx.save();
+                ctx.strokeStyle = 'rgba(16, 185, 129, 0.9)';
+                ctx.lineWidth = 2.5 * dpr;
+                ctx.strokeRect(fx, fy, fw, fh);
+                ctx.fillStyle = 'rgba(209, 250, 229, 0.95)';
+                det.landmarks.positions.forEach((pt) => {
+                    ctx.beginPath();
+                    ctx.arc(pt.x * scaleX, pt.y * scaleY, 1.8 * dpr, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+                ctx.restore();
+            }, 150);
+        }
+
+        function stopRegDetectionLoop() {
+            if (regDetectTimer) {
+                clearInterval(regDetectTimer);
+                regDetectTimer = null;
+            }
+            validSingleFaceReady = false;
+            const canvas = document.getElementById('regOverlayCanvas');
+            if (canvas) {
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        async function startRegCamera() {
+            const video = document.getElementById('regVideo');
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                showRegAlert('error', 'Hindi suportado ng browser ang camera.');
+                return;
+            }
+            await loadRegModels();
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } });
+                if (regStream) regStream.getTracks().forEach(t => t.stop());
+                regStream = stream;
+                video.srcObject = stream;
+                await video.play();
+                startRegDetectionLoop();
+            } catch (err) {
+                showRegAlert('error', 'Hindi mabuksan ang camera. Pakitingnan ang browser permissions.');
+            }
+        }
+
+        function stopRegCamera() {
+            stopRegDetectionLoop();
+            if (regStream) {
+                regStream.getTracks().forEach(t => t.stop());
+                regStream = null;
+            }
+            const video = document.getElementById('regVideo');
+            video.srcObject = null;
+            document.getElementById('regCameraBox').className = "relative w-full max-w-xl aspect-video bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center border-4 border-rose-400/90 transition-all duration-300 shadow-lg";
+            document.getElementById('regStatusBanner').innerText = "CAMERA STOPPED. BUKSAN ANG CAMERA.";
+            document.getElementById('regStatusBanner').className = "inline-block bg-slate-900/85 backdrop-blur-md text-white px-4 py-2 rounded-full text-[11px] font-bold tracking-wider uppercase border border-white/20 shadow-md";
+            document.getElementById('faceCountBadge').innerText = "Faces Detected: 0";
+            document.getElementById('stabilityBadge').innerText = "Camera Off";
+        }
+
+        function grabVideoDataUrl(video) {
+            const c = document.createElement('canvas');
+            c.width = video.videoWidth || 640;
+            c.height = video.videoHeight || 480;
+            c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+            return c.toDataURL('image/jpeg', 0.92);
+        }
+
+        async function captureAndRegisterFace() {
+            if (isRegistering) return;
+
+            const studentId = document.getElementById('regStudentId').value.trim();
+            const firstName = document.getElementById('regFirstName').value.trim();
+            const lastName = document.getElementById('regLastName').value.trim();
+            const course = document.getElementById('regCourse').value.trim() || 'BSCS';
+            const yearSection = document.getElementById('regYearSection').value.trim() || 'BSCS 4-C';
+            const gender = document.getElementById('regGender').value;
+
+            if (!studentId || !firstName || !lastName) {
+                playTone('error');
+                showRegAlert('error', 'Punan muna ang Student ID, First Name, at Last Name.');
+                return;
+            }
+
+            const video = document.getElementById('regVideo');
+            if (!regStream || !video.srcObject || video.readyState < 2) {
+                playTone('error');
+                showRegAlert('error', 'Buksan muna ang camera bago mag-capture.');
+                return;
+            }
+
+            if (regModelsLoaded && !validSingleFaceReady) {
+                playTone('error');
+                showRegAlert('error', 'Hindi puwedeng mag-capture: siguraduhing 1 mukha lang ang nasa camera (walang photobomber) at nakagitna nang maayos.');
+                return;
+            }
+
+            isRegistering = true;
+            const btn = document.getElementById('registerBtn');
+            const btnText = document.getElementById('registerBtnText');
+            const chkMulti = document.getElementById('chkMultiSample');
+            btn.disabled = true;
+
+            try {
+                const frames = [];
+                for (let i = 1; i <= 3; i++) {
+                    if (regModelsLoaded && !validSingleFaceReady) {
+                        throw new Error('May pumasok na ibang tao o gumalaw nang wala sa frame habang kumukuha ng sample. Subukan ulit.');
+                    }
+                    btnText.innerText = `Capturing Sample ${i} of 3...`;
+                    chkMulti.innerText = `Capturing ${i}/3...`;
+                    chkMulti.className = "font-extrabold text-rose-600 mt-0.5";
+                    frames.push(grabVideoDataUrl(video));
+                    if (i < 3) await new Promise(r => setTimeout(r, 250));
+                }
+
+                btnText.innerText = 'Saving to Student Directory...';
+                chkMulti.innerText = 'Processing 3/3...';
+
+                const res = await fetch('/api/register-face', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        student_id: studentId,
+                        first_name: firstName,
+                        last_name: lastName,
+                        course: course,
+                        year_section: yearSection,
+                        gender: gender,
+                        image: frames[0],
+                        images: frames
+                    })
+                });
+
+                const data = await res.json();
+                if (data.success) {
+                    playTone('success');
+                    chkMulti.innerText = '3/3 Saved!';
+                    chkMulti.className = "font-extrabold text-emerald-600 mt-0.5";
+                    showRegAlert('success', `${data.message} Pupunta na sa Student Directory...`);
+                    stopRegCamera();
+                    setTimeout(() => {
+                        window.location.href = STUDENT_DIRECTORY_URL;
+                    }, 1000);
+                } else {
+                    playTone('error');
+                    chkMulti.innerText = 'Rejected';
+                    chkMulti.className = "font-extrabold text-rose-600 mt-0.5";
+                    showRegAlert('error', data.message || 'Hindi na-save ang face registration.');
+                }
+            } catch (err) {
+                playTone('error');
+                chkMulti.innerText = 'Interrupted';
+                chkMulti.className = "font-extrabold text-rose-600 mt-0.5";
+                showRegAlert('error', err.message || 'Error habang nagre-register.');
+            } finally {
+                isRegistering = false;
+                btn.disabled = false;
+                btnText.innerText = 'Capture & Register Face (3-Frame Stable)';
+            }
+        }
+
+        window.addEventListener('beforeunload', () => {
+            stopRegCamera();
+        });
+    </script>
+</body>
+</html>

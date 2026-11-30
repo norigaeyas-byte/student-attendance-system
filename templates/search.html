@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Search Engine - CETC Department Portal</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+
+        .glass-card {
+            background: rgba(18, 10, 22, 0.85);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(225, 29, 72, 0.2);
+            box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.5);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 9999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: rgba(225, 29, 72, 0.4);
+            border-radius: 9999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: rgba(225, 29, 72, 0.7);
+        }
+    </style>
+</head>
+<body class="bg-[#0c050e] text-slate-100 min-h-screen flex flex-col selection:bg-rose-600 selection:text-white">
+
+    <!-- TOP NAVBAR -->
+    <header class="w-full py-4 px-8 border-b border-rose-950/60 flex justify-between items-center backdrop-blur-md bg-[#180a1c]/80 sticky top-0 z-30 shadow-lg">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-rose-600 to-rose-400 flex items-center justify-center text-white shadow-lg shadow-rose-600/30">
+                <i class="fa-solid fa-magnifying-glass text-lg"></i>
+            </div>
+            <div>
+                <h1 class="font-bold text-sm tracking-wide text-white">CETC Department Portal</h1>
+                <p class="text-[10px] text-rose-400 font-medium">Advanced Attendance & Student Search Engine</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2.5">
+            <a href="{{ url_for('students') }}" class="px-3.5 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 text-rose-300 text-xs font-semibold transition flex items-center gap-2">
+                <i class="fa-solid fa-users mr-1"></i> Student Management
+            </a>
+            <a href="{{ url_for('dashboard') }}" class="px-3.5 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold transition flex items-center gap-2">
+                <i class="fa-solid fa-arrow-left mr-1"></i> Dashboard
+            </a>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-6 lg:p-10 space-y-6">
+        
+        <!-- SEARCH CARD HEADER -->
+        <div class="glass-card rounded-3xl p-6 relative overflow-hidden">
+            <div class="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-rose-600 via-rose-400 to-amber-500"></div>
+            
+            <div class="mb-5">
+                <h2 class="text-xl font-black text-white tracking-tight">Search Engine & Logs</h2>
+                <p class="text-xs text-slate-400 mt-0.5">Fast search by Student ID, Name, Date (YYYY-MM-DD), Section, or Status</p>
+            </div>
+
+            <form action="{{ url_for('search_engine') }}" method="GET" class="flex flex-col sm:flex-row gap-3">
+                <div class="relative flex-1">
+                    <i class="fa-solid fa-magnifying-glass absolute left-4 top-3.5 text-slate-500 text-xs"></i>
+                    <input type="text" name="q" value="{{ query|default('') }}" placeholder="Search ID, Name, Date (e.g. 2026-06-06), Section, or Status (Present)..." class="w-full pl-11 pr-4 py-3 bg-black/50 border border-slate-700/80 rounded-2xl text-xs text-white placeholder-slate-600 focus:outline-none focus:border-rose-500 transition font-medium">
+                </div>
+                <button type="submit" class="bg-gradient-to-r from-rose-600 to-rose-700 hover:from-rose-700 hover:to-rose-800 text-white px-6 py-3 rounded-2xl text-xs font-bold transition shadow-lg shadow-rose-600/30 cursor-pointer flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-magnifying-glass"></i> Search
+                </button>
+                {% if query %}
+                <a href="{{ url_for('search_engine') }}" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-5 py-3 rounded-2xl text-xs font-bold transition flex items-center justify-center gap-1.5 shadow-md">
+                    <i class="fa-solid fa-rotate-right"></i> Clear
+                </a>
+                {% endif %}
+            </form>
+        </div>
+
+        <!-- RESULTS TABLE CONTAINER -->
+        <div class="glass-card rounded-3xl overflow-hidden p-6">
+            <div class="overflow-x-auto custom-scroll">
+                <table class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-black/40 text-slate-400 uppercase font-extrabold tracking-wider border-b border-rose-950/60 text-[10px]">
+                            <th class="py-3 px-4 font-bold">Student ID</th>
+                            <th class="py-3 px-4 font-bold">Full Name</th>
+                            <th class="py-3 px-4 font-bold">Section</th>
+                            <th class="py-3 px-4 font-bold">Date & Time</th>
+                            <th class="py-3 px-4 font-bold text-center">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-rose-950/30 text-slate-300">
+                        {% if attendances %}
+                            {% for att in attendances %}
+                            <tr class="hover:bg-rose-950/10 transition">
+                                <td class="py-3.5 px-4 font-bold text-rose-400">{{ att.student.student_id }}</td>
+                                <td class="py-3.5 px-4 font-bold text-white">{{ att.student.first_name }} {{ att.student.last_name }}</td>
+                                <td class="py-3.5 px-4 text-slate-400 font-medium">{{ att.student.year_section }}</td>
+                                <td class="py-3.5 px-4 text-slate-400 font-mono text-[11px]">{{ att.timestamp.strftime('%Y-%m-%d %I:%M %p') }}</td>
+                                <td class="py-3.5 px-4 text-center">
+                                    {% if att.status == 'Present' %}
+                                        <span class="text-[10px] bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 px-3 py-1 rounded-full font-bold uppercase">Present</span>
+                                    {% elif att.status == 'Late' %}
+                                        <span class="text-[10px] bg-amber-500/20 text-amber-300 border border-amber-500/30 px-3 py-1 rounded-full font-bold uppercase">Late</span>
+                                    {% else %}
+                                        <span class="text-[10px] bg-rose-500/20 text-rose-300 border border-rose-500/30 px-3 py-1 rounded-full font-bold uppercase">{{ att.status }}</span>
+                                    {% endif %}
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        {% else %}
+                            <tr>
+                                <td colspan="5" class="text-center py-16 text-slate-500 italic text-xs">
+                                    <div class="w-12 h-12 rounded-2xl bg-rose-500/10 border border-rose-500/20 flex items-center justify-center text-rose-400 text-lg mx-auto mb-3">
+                                        <i class="fa-solid fa-search"></i>
+                                    </div>
+                                    {%- if query -%} No attendance records found matching "{{ query }}" {%- else -%} Enter a keyword, date, or status above to search records instantly. {%- endif -%}
+                                </td>
+                            </tr>
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </main>
+</body>
+</html>

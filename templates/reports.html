@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Attendance Reports - CETC Department</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #fff5f7 50%, #f0f9ff 100%);
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(226, 232, 240, 0.85);
+            box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.04), 0 2px 6px -1px rgba(244, 63, 94, 0.04);
+            transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .glass-card:hover {
+            box-shadow: 0 16px 30px -8px rgba(244, 63, 94, 0.10), 0 4px 10px -2px rgba(14, 165, 233, 0.06);
+            border-color: rgba(251, 113, 133, 0.45);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+
+        #individualPrintArea {
+            display: none;
+        }
+
+        @media print {
+            body {
+                background: white !important;
+                height: auto !important;
+                overflow: visible !important;
+            }
+            aside, .print\:hidden {
+                display: none !important;
+            }
+            .print-header {
+                display: flex !important;
+            }
+            body.printing-individual #printableArea,
+            body.printing-individual #studentModal {
+                display: none !important;
+            }
+            body.printing-individual #individualPrintArea {
+                display: block !important;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-700 flex h-screen overflow-hidden">
+
+    <!-- LIGHT SIDEBAR -->
+    <aside class="w-64 bg-white/95 backdrop-blur-md text-slate-600 flex flex-col justify-between p-4 flex-shrink-0 print:hidden shadow-sm relative z-20 border-r border-rose-100/90">
+        <div>
+            <!-- LOGO / BRANDING -->
+            <div class="flex items-center gap-3 px-3 py-4 mb-6 border-b border-rose-100">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-rose-500 to-pink-500 flex items-center justify-center text-white shadow-sm shadow-rose-200">
+                    <i class="fa-solid fa-graduation-cap text-lg"></i>
+                </div>
+                <div>
+                    <span class="font-extrabold text-base text-slate-800 block tracking-tight">CETC Attendance</span>
+                    <span class="text-[9px] bg-rose-50 text-rose-600 font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider border border-rose-200/80">
+                        {{ current_user.role if current_user.is_authenticated else 'Guest' }}
+                    </span>
+                </div>
+            </div>
+
+            <!-- NAVIGATION LINKS -->
+            <nav class="space-y-1.5">
+                {% if current_user.role in ['Administrator', 'Teacher'] %}
+                <a href="{{ url_for('dashboard') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-house text-base w-5 text-rose-500"></i> Dashboard
+                </a>
+                {% endif %}
+
+                {% if current_user.role == 'Administrator' %}
+                <a href="{{ url_for('register_face') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-face-smile text-base w-5 text-sky-500"></i> Face Registration
+                </a>
+                <a href="{{ url_for('faculty') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-chalkboard-user text-base w-5 text-violet-500"></i> Faculty Management
+                </a>
+                {% endif %}
+
+                {% if current_user.role in ['Administrator', 'Teacher'] %}
+                <a href="{{ url_for('students') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-user-group text-base w-5 text-emerald-500"></i> Students
+                </a>
+                <a href="{{ url_for('attendance_scan') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-camera-retro text-base w-5 text-rose-500"></i> Live Attendance Scan
+                </a>
+                <a href="{{ url_for('schedules_page') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-calendar-days text-base w-5 text-amber-500"></i> Class Schedules
+                </a>
+                {% endif %}
+
+                <a href="{{ url_for('reports') }}" class="flex items-center gap-3.5 px-4 py-3 bg-gradient-to-r from-rose-500 to-pink-500 text-white rounded-2xl font-semibold shadow-sm shadow-rose-200 transition text-sm">
+                    <i class="fa-solid fa-file-invoice text-base w-5"></i> Attendance Reports
+                </a>
+            </nav>
+        </div>
+
+        <!-- LOGOUT CARD -->
+        <div class="pt-4 border-t border-rose-100">
+            <a href="{{ url_for('logout') }}" class="flex items-center justify-between px-4 py-3 bg-rose-50/80 hover:bg-rose-100/80 text-rose-600 rounded-2xl transition text-sm font-semibold border border-rose-200/70">
+                <span class="truncate">@{{ current_user.username if current_user.is_authenticated else 'user' }}</span>
+                <i class="fa-solid fa-right-from-bracket"></i>
+            </a>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 overflow-y-auto p-6 sm:p-8 print:p-0 print:overflow-visible flex flex-col custom-scrollbar">
+        
+        <!-- HEADER & EXPORT ACTION BUTTONS -->
+        <div class="flex flex-wrap justify-between items-center mb-6 gap-4 print:hidden">
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-800 tracking-tight flex items-center gap-2.5">
+                    <i class="fa-solid fa-chart-pie text-rose-500"></i> Attendance Reports
+                </h1>
+                <p class="text-xs text-slate-500 mt-0.5">Connected to Class Schedules — click View or student name to see the exact subject, schedule (days & time), and logs.</p>
+            </div>
+            
+            <div class="flex flex-wrap gap-2 items-center glass-card p-1.5 rounded-2xl bg-white/95">
+                <a href="{{ url_for('reports') }}" class="{% if not report_type and not request.args.get('filter') %}bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow-xs{% else %}text-slate-600 hover:bg-rose-50/70 hover:text-rose-600{% endif %} font-bold px-4 py-2 rounded-xl text-xs transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-list"></i> Daily
+                </a>
+                <a href="{{ url_for('reports', filter='weekly') }}" class="{% if report_type == 'weekly' or request.args.get('filter') == 'weekly' %}bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-xs{% else %}text-slate-600 hover:bg-rose-50/70 hover:text-rose-600{% endif %} font-bold px-4 py-2 rounded-xl text-xs transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-calendar-week"></i> Weekly
+                </a>
+                <a href="{{ url_for('reports', filter='monthly') }}" class="{% if report_type == 'monthly' or request.args.get('filter') == 'monthly' %}bg-gradient-to-r from-indigo-500 to-indigo-600 text-white shadow-xs{% else %}text-slate-600 hover:bg-rose-50/70 hover:text-rose-600{% endif %} font-bold px-4 py-2 rounded-xl text-xs transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-calendar-days"></i> Monthly
+                </a>
+                {% if current_user.role in ['Administrator', 'Teacher'] %}
+                <div class="h-5 w-[1px] bg-slate-200 mx-0.5"></div>
+                <a href="{{ url_for('schedules_page') }}" class="bg-rose-50/80 hover:bg-rose-100/80 text-rose-600 border border-rose-200/70 font-bold px-3.5 py-2 rounded-xl text-xs transition flex items-center gap-1.5">
+                    <i class="fa-solid fa-calendar-plus"></i> Class Schedules
+                </a>
+                {% endif %}
+                <div class="h-5 w-[1px] bg-slate-200 mx-0.5"></div>
+                <button type="button" onclick="printAllReport()" class="bg-slate-800 hover:bg-slate-900 text-white font-bold px-4 py-2 rounded-xl text-xs transition flex items-center gap-1.5 shadow-2xs cursor-pointer">
+                    <i class="fa-solid fa-print"></i> Print / PDF
+                </button>
+                <button type="button" onclick="exportTableToCSV('attendance_report.csv')" class="bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-4 py-2 rounded-xl text-xs transition flex items-center gap-1.5 shadow-2xs cursor-pointer">
+                    <i class="fa-solid fa-file-csv"></i> CSV
+                </button>
+            </div>
+        </div>
+
+        <!-- SEARCH / FILTER BOX -->
+        <div class="glass-card p-4 rounded-2xl mb-6 print:hidden flex flex-wrap items-center gap-4">
+            <div class="flex-1 min-w-[220px] relative">
+                <span class="absolute inset-y-0 left-0 flex items-center pl-4 text-rose-500">
+                    <i class="fa-solid fa-id-card"></i>
+                </span>
+                <input type="text" id="filterSearch" onkeyup="filterTable()" placeholder="Enter Student ID number (e.g. 2150085) or subject to search..." class="w-full pl-11 pr-4 py-3 border border-slate-200 rounded-xl text-xs focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 focus:outline-none bg-slate-50/80 focus:bg-white font-semibold text-slate-700 transition">
+            </div>
+            <div class="text-xs text-slate-600 font-bold px-4 py-3 bg-rose-50/70 rounded-xl border border-rose-200/70 flex items-center gap-2">
+                <i class="fa-solid fa-filter text-rose-500"></i> <span id="resultCount">All Records</span>
+            </div>
+        </div>
+
+        <!-- PRINTABLE REPORT CONTAINER -->
+        <div id="printableArea" class="glass-card rounded-3xl overflow-hidden flex-1 flex flex-col">
+            
+            <!-- PRINT HEADER: WITH BOTH CSU & DEPT LOGOS -->
+            <div class="print-header hidden items-center justify-between px-8 py-6 border-b border-slate-200 text-center">
+                <div class="w-20 h-20 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 bg-white shadow-2xs border border-slate-100">
+                    <img src="{{ url_for('static', filename='uploads/logo_school.png') }}" 
+                         alt="School Logo" 
+                         class="w-full h-full object-contain"
+                         onerror="this.onerror=null; this.src='{{ url_for('static', filename='uploads/logo_school.jpg') }}';">
+                </div>
+                
+                <div class="flex-1 px-4">
+                    <h2 class="text-xs font-semibold uppercase tracking-wider text-slate-600">Republic of the Philippines</h2>
+                    <h1 class="text-lg font-black uppercase text-slate-900 tracking-tight mt-0.5">Cotabato State University</h1>
+                    <p class="text-xs font-bold text-rose-600 uppercase tracking-wide">College of Engineering, Technology and Computing</p>
+                    <div class="mt-2 inline-block bg-slate-900 text-white px-4 py-1 rounded-full text-[11px] font-bold uppercase tracking-widest">
+                        Official Attendance Report
+                    </div>
+                    <div class="text-[10px] text-slate-400 mt-1" id="printTimestamp"></div>
+                </div>
+
+                <div class="w-20 h-20 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 bg-white shadow-2xs border border-slate-100">
+                    <img src="{{ url_for('static', filename='uploads/logo_dept.png') }}" 
+                         alt="Department Logo" 
+                         class="w-full h-full object-contain"
+                         onerror="this.onerror=null; this.src='{{ url_for('static', filename='uploads/logo_dept.jpg') }}';">
+                </div>
+            </div>
+
+            <!-- TABLE CONTENT -->
+            <div class="overflow-x-auto flex-1">
+                <table id="attendanceTable" class="w-full text-left border-collapse text-xs">
+                    <thead>
+                        <tr class="bg-slate-50/90 text-slate-400 uppercase font-extrabold tracking-wider border-b border-slate-100 text-[10px]">
+                            <th class="py-3.5 px-4">#</th>
+                            <th class="py-3.5 px-4">Student ID</th>
+                            <th class="py-3.5 px-4">Full Name</th>
+                            <th class="py-3.5 px-4">Course / Section</th>
+                            {% if report_type == 'weekly' or request.args.get('filter') == 'weekly' %}
+                                <th class="py-3.5 px-4 text-center">Mon</th>
+                                <th class="py-3.5 px-4 text-center">Tue</th>
+                                <th class="py-3.5 px-4 text-center">Wed</th>
+                                <th class="py-3.5 px-4 text-center">Thu</th>
+                                <th class="py-3.5 px-4 text-center">Fri</th>
+                                <th class="py-3.5 px-4 text-center text-emerald-600">Total Present</th>
+                                <th class="py-3.5 px-4 text-center text-rose-600">Total Absent</th>
+                            {% elif report_type == 'monthly' or request.args.get('filter') == 'monthly' %}
+                                <th class="py-3.5 px-4 text-center">Month</th>
+                                <th class="py-3.5 px-4 text-center">Total Present Days</th>
+                                <th class="py-3.5 px-4 text-center">Status</th>
+                            {% else %}
+                                <th class="py-3.5 px-4">Subject</th>
+                                <th class="py-3.5 px-4">Date</th>
+                                <th class="py-3.5 px-4">Time In</th>
+                                <th class="py-3.5 px-4">Status</th>
+                            {% endif %}
+                            <th class="py-3.5 px-4 text-right print:hidden">Individual</th>
+                        </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100 text-slate-600" id="tableBody">
+                        {% if report_type == 'weekly' or request.args.get('filter') == 'weekly' %}
+                            {% if attendance_summary %}
+                                {% for item in attendance_summary %}
+                                {% set crs = (item.student.course or '').strip() %}
+                                {% set sec = (item.student.year_section or '').strip() %}
+                                {% set clean_cs = sec if (crs and sec.upper().startswith(crs.upper())) else (crs ~ ' ' ~ sec).strip() %}
+                                <tr class="hover:bg-rose-50/35 transition search-row" data-db-id="{{ item.student.id }}">
+                                    <td class="py-3.5 px-4 font-bold text-slate-400">{{ loop.index }}</td>
+                                    <td class="py-3.5 px-4 font-bold text-rose-600 student-id-cell">{{ item.student.student_id }}</td>
+                                    <td class="py-3.5 px-4 font-bold text-slate-800 whitespace-nowrap">
+                                        <button type="button" onclick="openStudentModal('{{ item.student.id }}', '{{ item.student.student_id }}', '{{ item.student.first_name }} {{ item.student.last_name }}', '{{ clean_cs }}', '{{ url_for('static', filename='uploads/' + item.student.student_id + '.jpg') if item.student.photo_path else '' }}', '')" class="text-rose-600 hover:underline font-bold text-left flex items-center gap-1.5 cursor-pointer">
+                                            <i class="fa-solid fa-user-circle flex-shrink-0"></i> 
+                                            <span>{{ item.student.first_name }} {{ item.student.last_name }}</span>
+                                        </button>
+                                    </td>
+                                    <td class="py-3.5 px-4 text-slate-500 font-medium whitespace-nowrap">{{ clean_cs }}</td>
+                                    {% for rec in item.records %}
+                                    <td class="py-3.5 px-4 text-center">
+                                        <span class="px-2.5 py-1 rounded-full text-[10px] font-bold {% if rec.status == 'Present' %}bg-emerald-50 text-emerald-700 border border-emerald-200/70{% else %}bg-rose-50 text-rose-700 border border-rose-200/70{% endif %}">
+                                            {{ rec.status }}
+                                        </span>
+                                    </td>
+                                    {% endfor %}
+                                    <td class="py-3.5 px-4 text-center font-black text-emerald-600 text-sm">{{ item.present_total }}</td>
+                                    <td class="py-3.5 px-4 text-center font-black text-rose-600 text-sm">{{ item.absent_total }}</td>
+                                    <td class="py-3.5 px-4 text-right print:hidden">
+                                        <button type="button" onclick="openStudentModal('{{ item.student.id }}', '{{ item.student.student_id }}', '{{ item.student.first_name }} {{ item.student.last_name }}', '{{ clean_cs }}', '{{ url_for('static', filename='uploads/' + item.student.student_id + '.jpg') if item.student.photo_path else '' }}', '')" class="px-2.5 py-1.5 rounded-xl bg-rose-50/80 hover:bg-rose-500 text-rose-600 hover:text-white border border-rose-200/70 text-[10px] font-bold transition cursor-pointer">
+                                            <i class="fa-solid fa-print"></i> View
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr><td colspan="12" class="py-16 text-center text-slate-400 italic">No records found.</td></tr>
+                            {% endif %}
+                        {% elif report_type == 'monthly' or request.args.get('filter') == 'monthly' %}
+                            {% if attendance_summary %}
+                                {% for item in attendance_summary %}
+                                {% set crs = (item.student.course or '').strip() %}
+                                {% set sec = (item.student.year_section or '').strip() %}
+                                {% set clean_cs = sec if (crs and sec.upper().startswith(crs.upper())) else (crs ~ ' ' ~ sec).strip() %}
+                                <tr class="hover:bg-rose-50/35 transition search-row" data-db-id="{{ item.student.id }}">
+                                    <td class="py-3.5 px-4 font-bold text-slate-400">{{ loop.index }}</td>
+                                    <td class="py-3.5 px-4 font-bold text-rose-600 student-id-cell">{{ item.student.student_id }}</td>
+                                    <td class="py-3.5 px-4 font-bold text-slate-800 whitespace-nowrap">
+                                        <button type="button" onclick="openStudentModal('{{ item.student.id }}', '{{ item.student.student_id }}', '{{ item.student.first_name }} {{ item.student.last_name }}', '{{ clean_cs }}', '{{ url_for('static', filename='uploads/' + item.student.student_id + '.jpg') if item.student.photo_path else '' }}', '')" class="text-rose-600 hover:underline font-bold text-left flex items-center gap-1.5 cursor-pointer">
+                                            <i class="fa-solid fa-user-circle flex-shrink-0"></i> 
+                                            <span>{{ item.student.first_name }} {{ item.student.last_name }}</span>
+                                        </button>
+                                    </td>
+                                    <td class="py-3.5 px-4 text-slate-500 font-medium whitespace-nowrap">{{ clean_cs }}</td>
+                                    <td class="py-3.5 px-4 text-center font-semibold">{{ item.month_name }}</td>
+                                    <td class="py-3.5 px-4 text-center font-bold text-indigo-600">{{ item.present_count }} days</td>
+                                    <td class="py-3.5 px-4 text-center">
+                                        <span class="bg-emerald-50 text-emerald-700 border border-emerald-200/70 px-3 py-1 rounded-full text-[10px] font-bold">Active</span>
+                                    </td>
+                                    <td class="py-3.5 px-4 text-right print:hidden">
+                                        <button type="button" onclick="openStudentModal('{{ item.student.id }}', '{{ item.student.student_id }}', '{{ item.student.first_name }} {{ item.student.last_name }}', '{{ clean_cs }}', '{{ url_for('static', filename='uploads/' + item.student.student_id + '.jpg') if item.student.photo_path else '' }}', '')" class="px-2.5 py-1.5 rounded-xl bg-rose-50/80 hover:bg-rose-500 text-rose-600 hover:text-white border border-rose-200/70 text-[10px] font-bold transition cursor-pointer">
+                                            <i class="fa-solid fa-print"></i> View
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr><td colspan="8" class="py-16 text-center text-slate-400 italic">No records found.</td></tr>
+                            {% endif %}
+                        {% else %}
+                            {% if attendances %}
+                                {% for att in attendances %}
+                                {% set row_subj = att.subject if att.subject else 'General' %}
+                                {% if att.student %}
+                                    {% set crs = (att.student.course or '').strip() %}
+                                    {% set sec = (att.student.year_section or '').strip() %}
+                                    {% set clean_cs = sec if (crs and sec.upper().startswith(crs.upper())) else (crs ~ ' ' ~ sec).strip() %}
+                                {% else %}
+                                    {% set clean_cs = 'N/A' %}
+                                {% endif %}
+                                <tr class="hover:bg-rose-50/35 transition search-row" data-db-id="{{ att.student.id if att.student else '' }}" data-subject="{{ row_subj }}">
+                                    <td class="py-3.5 px-4 font-bold text-slate-400">{{ loop.index }}</td>
+                                    <td class="py-3.5 px-4 font-bold text-rose-600 student-id-cell">{{ att.student.student_id if att.student else 'N/A' }}</td>
+                                    <td class="py-3.5 px-4 font-bold text-slate-800 whitespace-nowrap">
+                                        {% if att.student %}
+                                        <button type="button" onclick="openStudentModal('{{ att.student.id }}', '{{ att.student.student_id }}', '{{ att.student.first_name }} {{ att.student.last_name }}', '{{ clean_cs }}', '{{ url_for('static', filename='uploads/' + att.student.student_id + '.jpg') if att.student.photo_path else '' }}', '{{ row_subj }}')" class="text-rose-600 hover:underline font-bold text-left flex items-center gap-1.5 cursor-pointer">
+                                            <i class="fa-solid fa-user-circle flex-shrink-0"></i> 
+                                            <span>{{ att.student.first_name ~ ' ' ~ att.student.last_name }}</span>
+                                        </button>
+                                        {% else %}
+                                            ---
+                                        {% endif %}
+                                    </td>
+                                    <td class="py-3.5 px-4 text-slate-500 font-medium whitespace-nowrap">{{ clean_cs }}</td>
+                                    <td class="py-3.5 px-4 font-semibold text-indigo-600 table-subject">{{ row_subj }}</td>
+                                    <td class="py-3.5 px-4 text-slate-500 font-semibold table-date">{% if att.timestamp %}{{ att.timestamp.strftime('%B %d, %Y (%A)') }}{% else %}---{% endif %}</td>
+                                    <td class="py-3.5 px-4 text-slate-700 font-semibold table-time">{% if att.timestamp %}{{ att.timestamp.strftime('%I:%M:%S %p') }}{% else %}---{% endif %}</td>
+                                    <td class="py-3.5 px-4">
+                                        <span class="bg-emerald-50 text-emerald-700 border border-emerald-200/70 px-3 py-1 rounded-full text-[10px] font-bold table-status">
+                                            {{ att.status if att.status else 'PRESENT' }}
+                                        </span>
+                                    </td>
+                                    <td class="py-3.5 px-4 text-right print:hidden">
+                                        {% if att.student %}
+                                        <button type="button" onclick="openStudentModal('{{ att.student.id }}', '{{ att.student.student_id }}', '{{ att.student.first_name }} {{ att.student.last_name }}', '{{ clean_cs }}', '{{ url_for('static', filename='uploads/' + att.student.student_id + '.jpg') if att.student.photo_path else '' }}', '{{ row_subj }}')" class="px-2.5 py-1.5 rounded-xl bg-rose-50/80 hover:bg-rose-500 text-rose-600 hover:text-white border border-rose-200/70 text-[10px] font-bold transition cursor-pointer">
+                                            <i class="fa-solid fa-print"></i> View
+                                        </button>
+                                        {% endif %}
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            {% else %}
+                                <tr><td colspan="9" class="py-16 text-center text-slate-400 italic">No attendance logs found.</td></tr>
+                            {% endif %}
+                        {% endif %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- DEDICATED INDIVIDUAL PRINT LAYOUT -->
+        <div id="individualPrintArea" class="bg-white text-slate-900 p-8">
+            <div class="flex items-center justify-between pb-5 border-b border-slate-300 text-center">
+                <div class="w-16 h-16 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 border border-slate-200">
+                    <img src="{{ url_for('static', filename='uploads/logo_school.png') }}" 
+                         alt="School Logo" 
+                         class="w-full h-full object-contain"
+                         onerror="this.onerror=null; this.src='{{ url_for('static', filename='uploads/logo_school.jpg') }}';">
+                </div>
+                <div class="flex-1 px-4">
+                    <h2 class="text-[11px] font-semibold uppercase tracking-wider text-slate-600">Republic of the Philippines</h2>
+                    <h1 class="text-base font-black uppercase text-slate-900">Cotabato State University</h1>
+                    <p class="text-[11px] font-bold text-rose-600 uppercase">College of Engineering, Technology and Computing</p>
+                    <div class="mt-1.5 inline-block bg-slate-900 text-white px-3 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider">
+                        Individual Student Attendance Report
+                    </div>
+                </div>
+                <div class="w-16 h-16 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0 border border-slate-200">
+                    <img src="{{ url_for('static', filename='uploads/logo_dept.png') }}" 
+                         alt="Department Logo" 
+                         class="w-full h-full object-contain"
+                         onerror="this.onerror=null; this.src='{{ url_for('static', filename='uploads/logo_dept.jpg') }}';">
+                </div>
+            </div>
+
+            <div class="mt-5 grid grid-cols-2 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200 text-xs">
+                <div><strong>Student Name:</strong> <span id="indPrintName"></span></div>
+                <div><strong>Student ID:</strong> <span id="indPrintId"></span></div>
+                <div><strong>Course / Section:</strong> <span id="indPrintCourse"></span></div>
+                <div><strong>Total Attendance Logs:</strong> <span id="indPrintTotal"></span></div>
+                <div class="col-span-2"><strong>Subject View:</strong> <span id="indPrintSubjects" class="font-semibold text-indigo-700"></span></div>
+                <div class="col-span-2" id="indPrintScheduleWrap"><strong>Class Schedule (Days & Time):</strong> <span id="indPrintSchedule" class="font-semibold text-slate-800"></span></div>
+            </div>
+
+            <div class="mt-5">
+                <table class="w-full text-left border-collapse text-xs border border-slate-300">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-800 uppercase text-[10px]">
+                            <th class="py-2 px-3 border border-slate-300">#</th>
+                            <th class="py-2 px-3 border border-slate-300">Subject</th>
+                            <th class="py-2 px-3 border border-slate-300">Schedule (Days & Time)</th>
+                            <th class="py-2 px-3 border border-slate-300">Date</th>
+                            <th class="py-2 px-3 border border-slate-300">Time In</th>
+                            <th class="py-2 px-3 border border-slate-300">Status</th>
+                        </tr>
+                    </thead>
+                    <tbody id="indPrintTableBody"></tbody>
+                </table>
+            </div>
+
+            <div class="mt-6 text-[10px] text-slate-500 flex justify-between">
+                <span id="indPrintGenerated"></span>
+                <span>CETC Facial Recognition Attendance System</span>
+            </div>
+        </div>
+    </main>
+
+    <!-- STUDENT MODAL -->
+    <div id="studentModal" class="fixed inset-0 bg-slate-900/40 hidden items-center justify-center z-50 p-4 backdrop-blur-xs">
+        <div class="glass-card bg-white rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden border border-rose-200/80 flex flex-col max-h-[90vh]">
+            <div class="bg-gradient-to-r from-rose-50 via-pink-50/70 to-white p-6 text-slate-800 border-b border-rose-100 flex justify-between items-start">
+                <div class="flex items-center gap-4">
+                    <div class="w-16 h-16 rounded-2xl overflow-hidden border-2 border-rose-300/80 bg-slate-100 flex-shrink-0 shadow-2xs">
+                        <img id="modalPhoto" src="" alt="Photo" class="w-full h-full object-cover" onerror="this.src='https://via.placeholder.com/150?text=No+Photo'">
+                    </div>
+                    <div>
+                        <span class="bg-rose-50 text-rose-600 border border-rose-200/80 px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase" id="modalId">ID</span>
+                        <h2 class="text-lg font-black text-slate-800 mt-1" id="modalName">Name</h2>
+                        <p class="text-xs text-rose-600 font-semibold" id="modalCourse">Course</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-rose-600 bg-white hover:bg-rose-50 border border-slate-200/80 p-2 rounded-full transition cursor-pointer">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-4 flex-1 text-xs text-slate-600 custom-scrollbar">
+                <div class="bg-slate-50/90 p-4 rounded-2xl border border-slate-200/80 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div><strong class="text-slate-800">Selected Subject:</strong> <span id="modalSubject" class="text-indigo-600 font-bold">---</span></div>
+                    <div><strong class="text-slate-800">Total Logs:</strong> <span id="modalTotalLogs" class="text-rose-600 font-bold">0</span></div>
+                    <div class="sm:col-span-2"><strong class="text-slate-800">Schedule (Days & Time):</strong> <span id="modalSchedule" class="font-semibold text-slate-700">---</span></div>
+                </div>
+
+                <div class="overflow-x-auto border border-slate-200/80 rounded-2xl">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="bg-slate-50 text-slate-400 uppercase font-extrabold text-[10px] border-b border-slate-200/80">
+                                <th class="py-2.5 px-3">Subject</th>
+                                <th class="py-2.5 px-3">Date</th>
+                                <th class="py-2.5 px-3">Time In</th>
+                                <th class="py-2.5 px-3">Status</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modalLogsBody" class="divide-y divide-slate-100"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="bg-slate-50/90 p-4 border-t border-slate-100 flex justify-end gap-3">
+                <button type="button" onclick="closeModal()" class="px-4 py-2 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-xl text-xs font-bold transition cursor-pointer">
+                    Close
+                </button>
+                <button type="button" onclick="printIndividualReport()" class="px-5 py-2 bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white rounded-xl text-xs font-bold shadow-xs transition flex items-center gap-1.5 cursor-pointer">
+                    <i class="fa-solid fa-print"></i> Print Individual Report
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function filterTable() {
+            const query = (document.getElementById('filterSearch').value || '').toLowerCase().trim();
+            const rows = document.querySelectorAll('.search-row');
+            let visibleCount = 0;
+
+            rows.forEach(row => {
+                const text = row.innerText.toLowerCase();
+                const match = !query || text.includes(query);
+                row.style.display = match ? '' : 'none';
+                if (match) visibleCount++;
+            });
+
+            document.getElementById('resultCount').innerText = query
+                ? `${visibleCount} Matching Record(s)`
+                : `${visibleCount} Record(s)`;
+        }
+
+        function openStudentModal(dbId, studentId, fullName, courseSection, photoUrl, subjectName) {
+            document.getElementById('modalId').innerText = "ID: " + studentId;
+            document.getElementById('modalName').innerText = fullName;
+            document.getElementById('modalCourse').innerText = courseSection;
+            document.getElementById('modalSubject').innerText = subjectName || 'All Subjects';
+
+            const photoImg = document.getElementById('modalPhoto');
+            photoImg.src = (photoUrl && photoUrl.trim() !== '') ? photoUrl : 'https://via.placeholder.com/150?text=No+Photo';
+
+            const matchingRows = Array.from(document.querySelectorAll('.search-row')).filter(r => {
+                const rowId = (r.querySelector('.student-id-cell')?.innerText || '').trim();
+                return rowId === String(studentId).trim();
+            });
+
+            const logsBody = document.getElementById('modalLogsBody');
+            const printBody = document.getElementById('indPrintTableBody');
+            logsBody.innerHTML = '';
+            printBody.innerHTML = '';
+
+            let count = 0;
+            matchingRows.forEach(r => {
+                const subj = r.querySelector('.table-subject')?.innerText.trim() || (subjectName || 'Weekly/Monthly Summary');
+                const dt = r.querySelector('.table-date')?.innerText.trim() || '---';
+                const tm = r.querySelector('.table-time')?.innerText.trim() || '---';
+                const st = r.querySelector('.table-status')?.innerText.trim() || 'Present';
+                count++;
+
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3 font-semibold text-indigo-600">${subj}</td>
+                    <td class="py-2.5 px-3 text-slate-500">${dt}</td>
+                    <td class="py-2.5 px-3 text-slate-700 font-semibold">${tm}</td>
+                    <td class="py-2.5 px-3"><span class="bg-emerald-50 text-emerald-700 border border-emerald-200/70 px-2.5 py-0.5 rounded-full text-[10px] font-bold">${st}</span></td>
+                `;
+                logsBody.appendChild(tr);
+
+                const ptr = document.createElement('tr');
+                ptr.innerHTML = `
+                    <td class="py-2 px-3 border border-slate-300">${count}</td>
+                    <td class="py-2 px-3 border border-slate-300">${subj}</td>
+                    <td class="py-2 px-3 border border-slate-300">As Scheduled</td>
+                    <td class="py-2 px-3 border border-slate-300">${dt}</td>
+                    <td class="py-2 px-3 border border-slate-300">${tm}</td>
+                    <td class="py-2 px-3 border border-slate-300">${st}</td>
+                `;
+                printBody.appendChild(ptr);
+            });
+
+            if (count === 0) {
+                logsBody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-400 italic">No detailed logs in current view.</td></tr>`;
+            }
+
+            document.getElementById('modalTotalLogs').innerText = count;
+            document.getElementById('modalSchedule').innerText = 'Connected to Class Schedules';
+
+            document.getElementById('indPrintName').innerText = fullName;
+            document.getElementById('indPrintId').innerText = studentId;
+            document.getElementById('indPrintCourse').innerText = courseSection;
+            document.getElementById('indPrintTotal').innerText = count;
+            document.getElementById('indPrintSubjects').innerText = subjectName || 'All Subjects';
+            document.getElementById('indPrintSchedule').innerText = 'Connected to Class Schedules';
+            document.getElementById('indPrintGenerated').innerText = 'Generated: ' + new Date().toLocaleString();
+
+            const modal = document.getElementById('studentModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            const modal = document.getElementById('studentModal');
+            modal.classList.remove('flex');
+            modal.classList.add('hidden');
+        }
+
+        function printAllReport() {
+            document.body.classList.remove('printing-individual');
+            document.getElementById('printTimestamp').innerText = 'Generated on: ' + new Date().toLocaleString();
+            window.print();
+        }
+
+        function printIndividualReport() {
+            document.body.classList.add('printing-individual');
+            window.print();
+            setTimeout(() => {
+                document.body.classList.remove('printing-individual');
+            }, 500);
+        }
+
+        function exportTableToCSV(filename) {
+            const rows = document.querySelectorAll('#attendanceTable tr');
+            const csv = [];
+            rows.forEach(row => {
+                if (row.style.display === 'none') return;
+                const cols = Array.from(row.querySelectorAll('th, td'))
+                    .filter(cell => !cell.classList.contains('print:hidden'))
+                    .map(cell => `"${(cell.innerText || '').replace(/"/g, '""').trim()}"`);
+                if (cols.length) csv.push(cols.join(','));
+            });
+            const blob = new Blob([csv.join('\n')], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement('a');
+            link.href = URL.createObjectURL(blob);
+            link.download = filename;
+            link.click();
+        }
+
+        window.addEventListener('DOMContentLoaded', filterTable);
+    </script>
+</body>
+</html>

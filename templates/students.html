@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BSCS Student Directory - CETC Department</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #fff5f7 50%, #f0f9ff 100%);
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(226, 232, 240, 0.85);
+            box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.04), 0 2px 6px -1px rgba(244, 63, 94, 0.04);
+            transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .glass-card:hover {
+            box-shadow: 0 16px 30px -8px rgba(244, 63, 94, 0.10), 0 4px 10px -2px rgba(14, 165, 233, 0.06);
+            border-color: rgba(251, 113, 133, 0.45);
+        }
+
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #fb7185;
+        }
+
+        .print-term-text {
+            display: none;
+        }
+
+        @media print {
+            body * {
+                visibility: hidden;
+            }
+            #activePrintTarget, #activePrintTarget * {
+                visibility: visible;
+            }
+            #activePrintTarget {
+                display: block !important;
+                position: fixed !important;
+                left: 0 !important;
+                top: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                background: #ffffff !important;
+                color: #000000 !important;
+                box-shadow: none !important;
+                padding: 20px !important;
+                z-index: 99999 !important;
+            }
+            .print-term-input,
+            .print-sheet-toolbar,
+            .no-print {
+                display: none !important;
+            }
+            .print-term-text {
+                display: inline !important;
+            }
+            .gender-section-block {
+                break-inside: avoid;
+                page-break-inside: avoid;
+            }
+        }
+    </style>
+</head>
+<body class="text-slate-700 min-h-screen flex flex-col selection:bg-rose-500 selection:text-white">
+
+    <!-- TOP NAVBAR -->
+    <header class="w-full py-4 px-6 lg:px-8 border-b border-slate-200/80 flex flex-wrap justify-between items-center gap-3 backdrop-blur-md bg-white/85 sticky top-0 z-30 shadow-xs no-print">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-rose-500 to-pink-500 flex items-center justify-center text-white shadow-sm shadow-rose-200">
+                <i class="fa-solid fa-users-rectangle text-lg"></i>
+            </div>
+            <div>
+                <h1 class="font-extrabold text-sm tracking-tight text-slate-800">CETC Department Portal</h1>
+                <p class="text-[11px] text-rose-500 font-semibold">BSCS Student Directory (1st - 4th Year)</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="deleteSelectedStudents()" class="px-3.5 py-2.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-600 text-xs font-bold transition flex items-center gap-2 cursor-pointer">
+                <i class="fa-solid fa-trash-can"></i> Delete Selected
+            </button>
+            <a href="{{ url_for('search_engine') }}" class="px-3.5 py-2.5 rounded-xl bg-slate-100/90 hover:bg-rose-50/80 border border-slate-200/80 hover:border-rose-200/70 text-slate-600 hover:text-rose-600 text-xs font-bold transition flex items-center gap-2">
+                <i class="fa-solid fa-magnifying-glass"></i> Search Engine
+            </a>
+            <a href="{{ url_for('register_face') }}" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white text-xs font-bold transition shadow-sm shadow-rose-200 flex items-center gap-2">
+                <i class="fa-solid fa-user-plus"></i> Register Student
+            </a>
+            <a href="{{ url_for('dashboard') }}" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 text-xs font-bold transition flex items-center gap-2 shadow-2xs">
+                <i class="fa-solid fa-arrow-left text-rose-500"></i> Dashboard
+            </a>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-6 lg:p-10 space-y-8 no-print">
+
+        {% set sections_list = [
+            ('1st Year BSCS', '1st Year', '1', ['BSCS 1-A', 'BSCS 1-B', 'BSCS 1-C']),
+            ('2nd Year BSCS', '2nd Year', '2', ['BSCS 2-A', 'BSCS 2-B', 'BSCS 2-C']),
+            ('3rd Year BSCS', '3rd Year', '3', ['BSCS 3-A', 'BSCS 3-B', 'BSCS 3-C']),
+            ('4th Year BSCS', '4th Year', '4', ['BSCS 4-A', 'BSCS 4-B', 'BSCS 4-C'])
+        ] %}
+
+        <!-- CLICKABLE YEAR LEVEL SUMMARY BAR -->
+        <div class="glass-card rounded-2xl p-4 space-y-3 no-print">
+            <div class="flex items-center gap-2 flex-wrap">
+                <button
+                    type="button"
+                    data-year-key="ALL"
+                    onclick="filterByYearLevelFromBtn(this)"
+                    id="year-btn-ALL"
+                    class="year-filter-btn px-3.5 py-2 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                >
+                    All Years ({{ students | length }} Enrolled)
+                </button>
+                {% for year_title, year_key, yr_num, sec_array in sections_list %}
+                    {% set yr_ns = namespace(count=0, male=0, female=0) %}
+                    {% for s in students %}
+                        {% set ys_clean = (s.year_section or '') | lower | replace(' ', '') %}
+                        {% set g_low = (s.gender or '') | lower | trim %}
+                        {% if ('1st' in ys_clean or '1-' in ys_clean or '1a' in ys_clean or '1b' in ys_clean or '1c' in ys_clean or ys_clean == '1') and yr_num == '1' %}
+                            {% set yr_ns.count = yr_ns.count + 1 %}
+                            {% if g_low == 'male' or g_low == 'm' %}{% set yr_ns.male = yr_ns.male + 1 %}{% elif g_low == 'female' or g_low == 'f' %}{% set yr_ns.female = yr_ns.female + 1 %}{% endif %}
+                        {% elif ('2nd' in ys_clean or '2-' in ys_clean or '2a' in ys_clean or '2b' in ys_clean or '2c' in ys_clean or ys_clean == '2') and yr_num == '2' %}
+                            {% set yr_ns.count = yr_ns.count + 1 %}
+                            {% if g_low == 'male' or g_low == 'm' %}{% set yr_ns.male = yr_ns.male + 1 %}{% elif g_low == 'female' or g_low == 'f' %}{% set yr_ns.female = yr_ns.female + 1 %}{% endif %}
+                        {% elif ('3rd' in ys_clean or '3-' in ys_clean or '3a' in ys_clean or '3b' in ys_clean or '3c' in ys_clean or ys_clean == '3') and yr_num == '3' %}
+                            {% set yr_ns.count = yr_ns.count + 1 %}
+                            {% if g_low == 'male' or g_low == 'm' %}{% set yr_ns.male = yr_ns.male + 1 %}{% elif g_low == 'female' or g_low == 'f' %}{% set yr_ns.female = yr_ns.female + 1 %}{% endif %}
+                        {% elif ('4th' in ys_clean or '4-' in ys_clean or '4a' in ys_clean or '4b' in ys_clean or '4c' in ys_clean or ys_clean == '4') and yr_num == '4' %}
+                            {% set yr_ns.count = yr_ns.count + 1 %}
+                            {% if g_low == 'male' or g_low == 'm' %}{% set yr_ns.male = yr_ns.male + 1 %}{% elif g_low == 'female' or g_low == 'f' %}{% set yr_ns.female = yr_ns.female + 1 %}{% endif %}
+                        {% endif %}
+                    {% endfor %}
+                    <button
+                        type="button"
+                        data-year-key="{{ year_key }}"
+                        onclick="filterByYearLevelFromBtn(this)"
+                        id="year-btn-{{ year_key | replace(' ', '_') }}"
+                        class="year-filter-btn px-3.5 py-2 rounded-xl bg-slate-50 hover:bg-rose-50 border border-slate-200/80 hover:border-rose-200/80 text-slate-600 hover:text-rose-600 text-xs font-semibold transition flex items-center gap-2 cursor-pointer"
+                    >
+                        <span>{{ year_title }}</span>
+                        <span class="text-[10px] bg-rose-50 text-rose-600 px-2 py-0.5 rounded-full border border-rose-200/70 font-extrabold">{{ yr_ns.count }}</span>
+                        <span class="text-[10px] text-slate-500 font-bold">Female:{{ yr_ns.female }} | Male:{{ yr_ns.male }}</span>
+                    </button>
+                {% endfor %}
+            </div>
+
+            <p class="text-[11px] text-slate-500 font-medium">
+                <i class="fa-solid fa-circle-info text-rose-500 mr-1"></i> Naka-alphabetical na ang listahan ng bawat student. Pindutin ang year button (hal. <strong>4th Year BSCS</strong>) para makita ang hiwalay na listahan ng Female at Male at i-print ang year level na iyon.
+            </p>
+        </div>
+
+        {% for year_title, year_key, yr_num, sec_array in sections_list %}
+        {% set yr_students_ns = namespace(list=[], male=0, female=0, male_names=[], female_names=[]) %}
+        {% for s in students %}
+            {% set ys_clean = (s.year_section or '') | lower | replace(' ', '') %}
+            {% if ('1st' in ys_clean or '1-' in ys_clean or '1a' in ys_clean or '1b' in ys_clean or '1c' in ys_clean or ys_clean == '1') and yr_num == '1' %}
+                {% set _ = yr_students_ns.list.append(s) %}
+            {% elif ('2nd' in ys_clean or '2-' in ys_clean or '2a' in ys_clean or '2b' in ys_clean or '2c' in ys_clean or ys_clean == '2') and yr_num == '2' %}
+                {% set _ = yr_students_ns.list.append(s) %}
+            {% elif ('3rd' in ys_clean or '3-' in ys_clean or '3a' in ys_clean or '3b' in ys_clean or '3c' in ys_clean or ys_clean == '3') and yr_num == '3' %}
+                {% set _ = yr_students_ns.list.append(s) %}
+            {% elif ('4th' in ys_clean or '4-' in ys_clean or '4a' in ys_clean or '4b' in ys_clean or '4c' in ys_clean or ys_clean == '4') and yr_num == '4' %}
+                {% set _ = yr_students_ns.list.append(s) %}
+            {% endif %}
+        {% endfor %}
+        {% set yr_students = yr_students_ns.list %}
+
+        {% for s in yr_students %}
+            {% set st_name = (s.full_name if s.full_name else (s.first_name ~ ' ' ~ s.last_name)) | trim %}
+            {% set st_sec = (s.year_section or '') | trim %}
+            {% set st_entry = st_name ~ (' • ' ~ st_sec if st_sec else '') ~ (' (' ~ s.student_id ~ ')' if s.student_id else '') %}
+            {% set g_low = (s.gender or '') | lower | trim %}
+            {% if g_low == 'male' or g_low == 'm' %}
+                {% set yr_students_ns.male = yr_students_ns.male + 1 %}
+                {% set _ = yr_students_ns.male_names.append(st_entry) %}
+            {% elif g_low == 'female' or g_low == 'f' %}
+                {% set yr_students_ns.female = yr_students_ns.female + 1 %}
+                {% set _ = yr_students_ns.female_names.append(st_entry) %}
+            {% endif %}
+        {% endfor %}
+
+        {% set sorted_female = yr_students_ns.female_names | sort %}
+        {% set sorted_male = yr_students_ns.male_names | sort %}
+        {% set year_slug = year_key | replace(' ', '_') %}
+
+        <div
+            id="year-group-{{ year_slug }}"
+            data-year-group="{{ year_key }}"
+            data-year-title="{{ year_title }}"
+            data-year-male="{{ yr_students_ns.male }}"
+            data-year-female="{{ yr_students_ns.female }}"
+            data-year-total="{{ yr_students | length }}"
+            class="year-group-block space-y-4"
+        >
+            <script type="application/json" id="json-male-{{ year_slug }}">{{ sorted_male | tojson | safe }}</script>
+            <script type="application/json" id="json-female-{{ year_slug }}">{{ sorted_female | tojson | safe }}</script>
+
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 pb-3 no-print">
+                <button
+                    type="button"
+                    data-year-slug="{{ year_slug }}"
+                    onclick="toggleYearGroupBodyFromBtn(this)"
+                    class="flex items-center gap-3 text-left group cursor-pointer"
+                    title="Click para i-toggle ang {{ year_title }}"
+                >
+                    <h2 class="text-lg font-black text-slate-800 group-hover:text-rose-600 tracking-tight flex items-center gap-2.5 transition">
+                        <i class="fa-solid fa-graduation-cap text-rose-500"></i> {{ year_title }}
+                    </h2>
+                    <span class="text-[10px] bg-rose-50 text-rose-600 px-3 py-1 rounded-full border border-rose-200/70 uppercase tracking-wider font-extrabold">
+                        {{ yr_students | length }} REGISTERED
+                    </span>
+                    <span class="text-[10px] bg-slate-100 text-slate-600 px-2.5 py-1 rounded-full border border-slate-200/70 font-bold">
+                        Female: {{ yr_students_ns.female }} | Male: {{ yr_students_ns.male }}
+                    </span>
+                </button>
+
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        data-year-key="{{ year_key }}"
+                        onclick="toggleYearGenderRosterFromBtn(this)"
+                        class="text-[11px] text-rose-700 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-xl border border-rose-200/80 font-bold transition cursor-pointer"
+                    >
+                        <i class="fa-solid fa-venus-mars mr-1"></i> Female & Male List
+                    </button>
+                    <button
+                        type="button"
+                        data-year-key="{{ year_key }}"
+                        onclick="openYearGenderPrintFromBtn(this)"
+                        class="text-[11px] text-white bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 px-3 py-1.5 rounded-xl font-bold shadow-2xs transition cursor-pointer flex items-center gap-1.5"
+                    >
+                        <i class="fa-solid fa-print"></i> Print {{ year_title }}
+                    </button>
+                </div>
+            </div>
+
+            <!-- SEPARATE FEMALE & MALE ROSTER PANEL FOR THIS YEAR LEVEL -->
+            <div id="year-roster-{{ year_slug }}" class="hidden bg-white border border-rose-200/80 rounded-2xl p-4 shadow-2xs no-print">
+                <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-3 border-b border-slate-100">
+                    <div>
+                        <h3 class="text-xs font-extrabold uppercase tracking-wide text-rose-600">
+                            {{ year_title }} — Separate Female & Male List (A–Z)
+                        </h3>
+                        <p class="text-[11px] text-slate-500 font-medium">
+                            Female: {{ yr_students_ns.female }} • Male: {{ yr_students_ns.male }} • Total: {{ yr_students | length }}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        data-year-key="{{ year_key }}"
+                        onclick="openYearGenderPrintFromBtn(this)"
+                        class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-600 text-[11px] font-bold transition flex items-center gap-1.5 cursor-pointer"
+                    >
+                        <i class="fa-solid fa-print"></i> Print {{ year_title }} Only
+                    </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                    <div class="bg-pink-50/40 border border-pink-200/70 rounded-xl p-3">
+                        <p class="font-extrabold text-pink-700 uppercase text-[11px] mb-2">
+                            Female ({{ yr_students_ns.female }})
+                        </p>
+                        {% if sorted_female %}
+                            <ol class="list-decimal list-inside space-y-1 text-slate-800 font-semibold">
+                                {% for fn in sorted_female %}
+                                    <li>{{ fn }}</li>
+                                {% endfor %}
+                            </ol>
+                        {% else %}
+                            <p class="text-slate-400 italic text-[11px]">No Female students listed in {{ year_title }}.</p>
+                        {% endif %}
+                    </div>
+
+                    <div class="bg-slate-50/80 border border-slate-200/80 rounded-xl p-3">
+                        <p class="font-extrabold text-slate-800 uppercase text-[11px] mb-2">
+                            Male ({{ yr_students_ns.male }})
+                        </p>
+                        {% if sorted_male %}
+                            <ol class="list-decimal list-inside space-y-1 text-slate-800 font-semibold">
+                                {% for mn in sorted_male %}
+                                    <li>{{ mn }}</li>
+                                {% endfor %}
+                            </ol>
+                        {% else %}
+                            <p class="text-slate-400 italic text-[11px]">No Male students listed in {{ year_title }}.</p>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+
+            <div id="year-body-{{ year_slug }}" class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {% for section_name in sec_array %}
+                {% set sec_letter = section_name[-1] | lower %}
+                {% set sec_ns = namespace(list=[], male=0, female=0) %}
+                {% for s in yr_students %}
+                    {% set ys_clean = (s.year_section or '') | lower | replace(' ', '') %}
+                    {% set matched_sec = false %}
+                    {% if ys_clean.endswith('-' ~ sec_letter) or ys_clean.endswith(yr_num ~ sec_letter) %}
+                        {% set matched_sec = true %}
+                    {% elif ('-a' not in ys_clean and '-b' not in ys_clean and '-c' not in ys_clean and (yr_num ~ 'a') not in ys_clean and (yr_num ~ 'b') not in ys_clean and (yr_num ~ 'c') not in ys_clean) and sec_letter == 'a' %}
+                        {% set matched_sec = true %}
+                    {% endif %}
+                    {% if matched_sec %}
+                        {% set _ = sec_ns.list.append(s) %}
+                        {% set g_low = (s.gender or '') | lower | trim %}
+                        {% if g_low == 'male' or g_low == 'm' %}
+                            {% set sec_ns.male = sec_ns.male + 1 %}
+                        {% elif g_low == 'female' or g_low == 'f' %}
+                            {% set sec_ns.female = sec_ns.female + 1 %}
+                        {% endif %}
+                    {% endif %}
+                {% endfor %}
+                {% set sec_students = sec_ns.list | sort(attribute='full_name') %}
+
+                <div id="section-card-{{ section_name | replace(' ', '-') }}" class="glass-card rounded-2xl p-4 flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center gap-2 mb-3 pb-2.5 border-b border-slate-100 no-print">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <input type="checkbox" data-section-name="{{ section_name }}" onclick="toggleSelectSectionFromInput(this)" class="w-4 h-4 accent-rose-500 rounded cursor-pointer flex-shrink-0" title="Select All in Section">
+                                <span class="font-extrabold text-rose-600 text-xs tracking-wide uppercase truncate">{{ section_name }}</span>
+                            </div>
+                            <div class="flex items-center gap-1.5 flex-shrink-0">
+                                <span class="text-[10px] bg-rose-50/90 px-2 py-0.5 rounded-full text-rose-700 border border-rose-200/70 font-bold">
+                                    Female:{{ sec_ns.female }} | Male:{{ sec_ns.male }}
+                                </span>
+                                <span class="text-[10px] bg-slate-100 px-2 py-0.5 rounded-full text-slate-500 border border-slate-200/70 font-bold">
+                                    {{ sec_students | length }} Enrolled
+                                </span>
+                            </div>
+                        </div>
+
+                        <div class="space-y-2.5 max-h-[34rem] overflow-y-auto pr-1 custom-scroll">
+                            {% if sec_students %}
+                                {% for s in sec_students %}
+                                {% set row_key = s.id if s.id else s.student_id %}
+                                {% set full_student_name = (s.full_name if s.full_name else (s.first_name ~ ' ' ~ s.last_name)) | trim %}
+                                {% set photo_src = url_for('static', filename=s.photo_path) if s.photo_path else url_for('static', filename='uploads/' + s.student_id + '.jpg') %}
+                                <div
+                                    id="student-row-{{ row_key }}"
+                                    data-student-row-id="{{ row_key }}"
+                                    data-db-id="{{ s.id or '' }}"
+                                    data-student-id="{{ s.student_id or '' }}"
+                                    data-full-name="{{ full_student_name | e }}"
+                                    data-course="{{ (s.course or 'BSCS') | e }}"
+                                    data-year-section="{{ (s.year_section or '') | e }}"
+                                    data-gender="{{ (s.gender or '') | e }}"
+                                    data-photo-src="{{ photo_src | e }}"
+                                    class="student-row-item bg-white border border-slate-200/80 rounded-2xl p-3 transition space-y-2.5"
+                                >
+                                    <div class="flex items-center justify-between gap-2">
+                                        <div class="flex items-center gap-2 min-w-0">
+                                            <input type="checkbox" value="{{ s.id }}" class="student-checkbox section-{{ section_name | replace(' ', '-') }} w-3.5 h-3.5 accent-rose-500 rounded cursor-pointer flex-shrink-0 no-print">
+
+                                            <button
+                                                type="button"
+                                                class="flex items-center gap-2.5 cursor-pointer text-left min-w-0"
+                                                onclick="toggleInlineStudentScheduleFromBtn(this)"
+                                            >
+                                                <div class="w-10 h-10 rounded-xl overflow-hidden bg-slate-100 border border-slate-200 flex-shrink-0">
+                                                    <img src="{{ photo_src }}" alt="Photo" class="w-full h-full object-cover" onerror="this.src='https://via.placeholder.com/150?text=No+Photo'">
+                                                </div>
+                                                <div class="min-w-0">
+                                                    <p class="text-xs font-extrabold text-slate-900 hover:text-rose-600 transition truncate">
+                                                        {{ full_student_name }}
+                                                    </p>
+                                                    <p class="text-[10px] text-slate-500 font-semibold mt-0.5 truncate">
+                                                        ID: {{ s.student_id }} • {{ s.course or 'BSCS' }}{% if s.gender %} • {{ s.gender }}{% endif %}
+                                                    </p>
+                                                    <p id="term-label-{{ row_key }}" class="text-[10px] text-rose-500 font-bold mt-0.5 truncate">
+                                                        1st Semester 2026-2027
+                                                    </p>
+                                                </div>
+                                            </button>
+                                        </div>
+
+                                        <div class="flex items-center gap-1 flex-shrink-0">
+                                            <button
+                                                type="button"
+                                                onclick="printStudentRowFromBtn(this)"
+                                                class="px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-600 text-[10px] font-bold transition flex items-center gap-1 cursor-pointer no-print"
+                                                title="Print Schedule"
+                                            >
+                                                <i class="fa-solid fa-print text-[10px]"></i> Print
+                                            </button>
+                                            <button
+                                                type="button"
+                                                onclick="openEditStudentModalFromBtn(this)"
+                                                class="text-slate-400 hover:text-rose-600 p-1 transition cursor-pointer no-print"
+                                                title="Edit Info & Face"
+                                            >
+                                                <i class="fa-solid fa-user-pen text-[11px]"></i>
+                                            </button>
+                                            {% if s.id %}
+                                            <a href="{{ url_for('delete_student', student_id=s.id) }}" onclick="return confirmDeleteStudent(this);" data-student-name="{{ full_student_name | e }}" class="text-slate-400 hover:text-rose-600 p-1 transition no-print" title="Delete Student">
+                                                <i class="fa-solid fa-trash-can text-[11px]"></i>
+                                            </a>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+
+                                    <!-- EXPANDABLE CLASS SCHEDULE TABLE -->
+                                    <div id="sched-panel-{{ row_key }}" class="hidden pt-2 border-t border-slate-100">
+                                        <div id="sched-loading-{{ row_key }}" class="py-3 text-center text-[11px] text-slate-500">
+                                            <i class="fa-solid fa-spinner fa-spin text-rose-500 mr-1"></i> Loading class schedule...
+                                        </div>
+
+                                        <div id="sched-empty-{{ row_key }}" class="hidden py-3 text-center text-[11px] text-slate-400 bg-slate-50 rounded-xl">
+                                            No subjects connected in Class Schedule for this student.
+                                        </div>
+
+                                        <div id="sched-table-wrap-{{ row_key }}" class="hidden overflow-x-auto">
+                                            <table class="w-full text-left border-collapse text-[11px]">
+                                                <thead>
+                                                    <tr class="bg-rose-50/70 text-rose-700 uppercase text-[10px] tracking-wider">
+                                                        <th class="py-2 px-2.5 font-extrabold">CODE</th>
+                                                        <th class="py-2 px-2.5 font-extrabold">SUBJECT</th>
+                                                        <th class="py-2 px-2.5 font-extrabold">TITLE</th>
+                                                        <th class="py-2 px-2.5 font-extrabold">TIME</th>
+                                                        <th class="py-2 px-2.5 font-extrabold">DAYS</th>
+                                                        <th class="py-2 px-2.5 font-extrabold">ROOM</th>
+                                                        <th class="py-2 px-2.5 font-extrabold text-right">UNITS</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody id="sched-tbody-{{ row_key }}" class="divide-y divide-slate-100 text-slate-800"></tbody>
+                                            </table>
+                                        </div>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                <p class="text-xs text-slate-400 italic text-center py-6">No students enrolled in this section yet.</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+
+    </main>
+
+    <!-- DEDICATED PRINTABLE SCHEDULE SHEET (WITH EDITABLE SEMESTER BEFORE PRINT) -->
+    <div id="printableScheduleSheet" data-sheet-id="printableScheduleSheet" class="hidden fixed inset-0 bg-slate-900/50 z-50 overflow-y-auto p-4 md:p-8">
+        <div class="max-w-4xl mx-auto bg-white text-black p-6 md:p-8 rounded-xl shadow-2xl border border-slate-200">
+            <div class="print-sheet-toolbar flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-200">
+                <span class="text-xs text-slate-600 font-semibold">
+                    Puwede mong i-edit ang Semester/Term sa kanan bago i-print.
+                </span>
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onclick="closePrintableSheet(this)"
+                        class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-bold cursor-pointer"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        onclick="confirmAndPrintSheet('printTermInput')"
+                        class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                        <i class="fa-solid fa-print"></i> Confirm & Print
+                    </button>
+                </div>
+            </div>
+
+            <div class="text-center mb-5">
+                <h2 class="text-base font-extrabold uppercase tracking-wide">COTABATO STATE UNIVERSITY</h2>
+                <p class="text-xs text-slate-700">Sinsuat Ave., Cotabato City</p>
+            </div>
+
+            <div class="flex flex-wrap justify-between items-center gap-4 text-xs font-bold pb-2 mb-2 border-b border-slate-400">
+                <div class="flex items-center gap-6">
+                    <span id="printStudentId"></span>
+                    <span id="printStudentName"></span>
+                </div>
+                <div class="flex items-center gap-6">
+                    <span id="printCourseSection"></span>
+                    <div>
+                        <input
+                            type="text"
+                            id="printTermInput"
+                            oninput="syncPrintTermText(this.value, 'printTermInfo', true)"
+                            class="print-term-input border border-rose-300 focus:border-rose-500 focus:outline-none rounded px-2 py-0.5 text-xs font-bold text-slate-900 w-48"
+                            placeholder="e.g. 2nd Semester 2026-2027"
+                        >
+                        <span id="printTermInfo" class="print-term-text">1st Semester 2026-2027</span>
+                    </div>
+                </div>
+            </div>
+
+            <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                    <tr class="border-b border-slate-400 text-slate-800 uppercase text-[11px]">
+                        <th class="py-1.5 pr-3 font-bold">CODE</th>
+                        <th class="py-1.5 px-3 font-bold">SUBJECT</th>
+                        <th class="py-1.5 px-3 font-bold">TITLE</th>
+                        <th class="py-1.5 px-3 font-bold">TIME</th>
+                        <th class="py-1.5 px-3 font-bold">DAYS</th>
+                        <th class="py-1.5 px-3 font-bold">ROOM</th>
+                        <th class="py-1.5 pl-3 font-bold text-right">UNITS</th>
+                    </tr>
+                </thead>
+                <tbody id="printScheduleTbody"></tbody>
+            </table>
+
+            <div class="mt-4 flex justify-end text-xs font-bold">
+                <span id="printTotalUnits">Total Units: 0.0</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- DEDICATED PRINTABLE SINGLE-YEAR FEMALE & MALE SHEET -->
+    <div id="printableGenderSheet" data-sheet-id="printableGenderSheet" class="hidden fixed inset-0 bg-slate-900/50 z-50 overflow-y-auto p-4 md:p-8">
+        <div class="max-w-4xl mx-auto bg-white text-black p-6 md:p-8 rounded-xl shadow-2xl border border-slate-200">
+            <div class="print-sheet-toolbar flex flex-wrap items-center justify-between gap-2 pb-4 mb-5 border-b border-slate-200">
+                <span id="genderPrintSubtitle" class="text-xs text-slate-600 font-semibold">
+                    Single-Year Female & Male Student List (puwede ring i-edit ang Term bago i-print)
+                </span>
+                <div class="flex items-center gap-2">
+                    <button
+                        type="button"
+                        onclick="closePrintableSheet(this)"
+                        class="px-3 py-1.5 rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 text-xs font-bold cursor-pointer"
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="button"
+                        onclick="confirmAndPrintSheet('genderTermInput')"
+                        class="px-3.5 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                    >
+                        <i class="fa-solid fa-print"></i> Confirm & Print
+                    </button>
+                </div>
+            </div>
+
+            <div class="text-center mb-5">
+                <h2 class="text-base font-extrabold uppercase tracking-wide">COTABATO STATE UNIVERSITY</h2>
+                <p class="text-xs text-slate-700">Sinsuat Ave., Cotabato City</p>
+            </div>
+
+            <div class="flex flex-wrap justify-between items-center gap-4 text-xs font-bold pb-2 mb-4 border-b border-slate-400">
+                <span id="genderReportScope">YEAR LEVEL</span>
+                <div>
+                    <input
+                        type="text"
+                        id="genderTermInput"
+                        oninput="syncPrintTermText(this.value, 'genderTermInfo', false)"
+                        class="print-term-input border border-rose-300 focus:border-rose-500 focus:outline-none rounded px-2 py-0.5 text-xs font-bold text-slate-900 w-48"
+                        placeholder="e.g. 2nd Semester 2026-2027"
+                    >
+                    <span id="genderTermInfo" class="print-term-text">1st Semester 2026-2027</span>
+                </div>
+            </div>
+
+            <div id="genderIndividualSections" class="space-y-4 text-xs"></div>
+
+            <div id="genderSummaryTotals" class="mt-5 pt-3 border-t border-slate-400 flex flex-wrap justify-end gap-6 text-xs font-bold"></div>
+        </div>
+    </div>
+
+    <!-- EDIT INFO & RE-CAPTURE FACE MODAL -->
+    <div id="studentModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs hidden items-center justify-center z-50 p-4 no-print">
+        <div class="glass-card bg-white rounded-3xl shadow-2xl max-w-2xl w-full overflow-hidden flex flex-col max-h-[95vh] border border-rose-200/80">
+            <div class="bg-gradient-to-r from-rose-50 via-pink-50/70 to-white p-6 border-b border-rose-100 flex justify-between items-center gap-4">
+                <div class="flex items-center gap-4">
+                    <div class="w-16 h-16 rounded-2xl overflow-hidden border-2 border-rose-300/80 bg-slate-100 flex-shrink-0 shadow-xs">
+                        <img id="modalPhoto" src="" alt="Student Photo" class="w-full h-full object-cover" onerror="this.src='https://via.placeholder.com/150?text=No+Photo'">
+                    </div>
+                    <div>
+                        <span class="bg-rose-50 text-rose-600 px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase border border-rose-200/80" id="modalId">ID</span>
+                        <h2 class="text-base font-black text-slate-800 mt-1" id="modalName">Student Name</h2>
+                        <p class="text-xs text-rose-600 font-semibold mt-0.5" id="modalCourse">Course & Section</p>
+                    </div>
+                </div>
+                <button type="button" onclick="closeModal()" class="text-slate-400 hover:text-rose-600 bg-white hover:bg-rose-50 border border-slate-200/80 p-2 rounded-full transition cursor-pointer">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <div class="p-6 overflow-y-auto space-y-4 flex-1 text-slate-600">
+                <div class="bg-slate-50/80 p-4 rounded-2xl border border-slate-200/80 space-y-3">
+                    <input type="hidden" id="editDbId">
+                    <input type="hidden" id="editStudentCodeId">
+
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Full Name</label>
+                        <input type="text" id="editFullName" class="w-full px-4 py-3 bg-white border border-slate-200 rounded-2xl text-xs text-slate-800 focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 font-semibold">
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-3">
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Course</label>
+                            <input type="text" id="editCourse" class="w-full px-4 py-3 bg-white border border-slate-200 rounded-2xl text-xs text-slate-800 focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 font-semibold">
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Year & Section</label>
+                            <select id="editYearSection" class="w-full px-3 py-3 bg-white border border-slate-200 rounded-2xl text-xs text-slate-800 focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 font-semibold">
+                                <option value="BSCS 1-A">BSCS 1-A</option>
+                                <option value="BSCS 1-B">BSCS 1-B</option>
+                                <option value="BSCS 1-C">BSCS 1-C</option>
+                                <option value="BSCS 2-A">BSCS 2-A</option>
+                                <option value="BSCS 2-B">BSCS 2-B</option>
+                                <option value="BSCS 2-C">BSCS 2-C</option>
+                                <option value="BSCS 3-A">BSCS 3-A</option>
+                                <option value="BSCS 3-B">BSCS 3-B</option>
+                                <option value="BSCS 3-C">BSCS 3-C</option>
+                                <option value="BSCS 4-A">BSCS 4-A</option>
+                                <option value="BSCS 4-B">BSCS 4-B</option>
+                                <option value="BSCS 4-C">BSCS 4-C</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Gender</label>
+                            <select id="editGender" class="w-full px-3 py-3 bg-white border border-slate-200 rounded-2xl text-xs text-slate-800 focus:outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 font-semibold">
+                                <option value="Male">Male</option>
+                                <option value="Female">Female</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="pt-3 border-t border-slate-200/80">
+                        <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">High-Sensitivity Face Re-capture</label>
+                        <div class="flex items-center gap-3 flex-wrap">
+                            <button type="button" onclick="startCamera()" class="px-4 py-2.5 bg-rose-50 hover:bg-rose-100 border border-rose-200/80 text-rose-600 rounded-xl text-xs font-bold transition flex items-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-camera"></i> Open High-Focal Camera
+                            </button>
+                            <span id="cameraStatus" class="text-[11px] text-slate-400 italic">Camera is inactive</span>
+                        </div>
+
+                        <div id="cameraContainer" class="hidden mt-3 relative w-full max-w-sm mx-auto bg-slate-900 rounded-2xl overflow-hidden border-2 border-rose-300/80 shadow-md">
+                            <video id="video" autoplay playsinline class="w-full h-52 object-cover"></video>
+                            <div class="absolute inset-0 border-2 border-dashed border-pink-300/70 rounded-xl pointer-events-none flex items-center justify-center m-6">
+                                <span class="bg-slate-900/80 text-rose-200 text-[10px] px-2.5 py-1 rounded-md font-mono tracking-wider font-bold">Align Face Here</span>
+                            </div>
+                            <button type="button" onclick="capturePhoto()" class="absolute bottom-3 left-1/2 -translate-x-1/2 px-5 py-2.5 bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white rounded-full text-xs font-bold shadow-md transition flex items-center gap-2 cursor-pointer">
+                                <i class="fa-solid fa-camera-retro"></i> Capture Face Now
+                            </button>
+                        </div>
+                        <canvas id="canvas" class="hidden"></canvas>
+                        <input type="hidden" id="capturedImageBase64">
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-50/90 p-5 border-t border-slate-100 flex justify-end gap-3">
+                <button type="button" onclick="closeModal()" class="px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-xl text-xs font-bold transition cursor-pointer">
+                    Close
+                </button>
+                <button type="button" onclick="saveStudentChanges()" class="px-5 py-2.5 bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white rounded-xl text-xs font-bold shadow-sm shadow-rose-200 transition cursor-pointer">
+                    Save Changes
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let videoStream = null;
+        const loadedSchedules = {};
+        const loadedTerms = {};
+        let currentPrintRowKey = null;
+
+        function escapeHtml(val) {
+            return String(val ?? '')
+                .replace(/&/g, '&')
+                .replace(/</g, '<')
+                .replace(/>/g, '>')
+                .replace(/"/g, '"')
+                .replace(/'/g, '&#' + '39;');
+        }
+
+        function setYearRosterVisibility(yearKey, showRoster) {
+            if (!yearKey || yearKey === 'ALL') return;
+            const slug = yearKey.replace(/\s+/g, '_');
+            const rosterEl = document.getElementById('year-roster-' + slug);
+            if (!rosterEl) return;
+            if (showRoster) {
+                rosterEl.classList.remove('hidden');
+            } else {
+                rosterEl.classList.add('hidden');
+            }
+        }
+
+        function toggleYearGenderRoster(yearKey) {
+            if (!yearKey || yearKey === 'ALL') return;
+            const slug = yearKey.replace(/\s+/g, '_');
+            const rosterEl = document.getElementById('year-roster-' + slug);
+            if (rosterEl) {
+                rosterEl.classList.toggle('hidden');
+            }
+        }
+
+        function toggleYearGenderRosterFromBtn(btn) {
+            const yearKey = btn ? btn.getAttribute('data-year-key') : '';
+            toggleYearGenderRoster(yearKey);
+        }
+
+        function filterByYearLevel(yearKey) {
+            const blocks = document.querySelectorAll('.year-group-block');
+            const buttons = document.querySelectorAll('.year-filter-btn');
+
+            buttons.forEach(btn => {
+                btn.classList.remove('bg-gradient-to-r', 'from-rose-500', 'to-pink-500', 'text-white', 'font-bold', 'shadow-xs');
+                btn.classList.add('bg-slate-50', 'text-slate-600', 'font-semibold', 'border', 'border-slate-200/80');
+            });
+
+            const activeBtnId = yearKey === 'ALL' ? 'year-btn-ALL' : 'year-btn-' + yearKey.replace(/\s+/g, '_');
+            const activeBtn = document.getElementById(activeBtnId);
+            if (activeBtn) {
+                activeBtn.classList.remove('bg-slate-50', 'text-slate-600', 'font-semibold', 'border', 'border-slate-200/80');
+                activeBtn.classList.add('bg-gradient-to-r', 'from-rose-500', 'to-pink-500', 'text-white', 'font-bold', 'shadow-xs');
+            }
+
+            blocks.forEach(block => {
+                const blockYear = block.getAttribute('data-year-group');
+                if (yearKey === 'ALL' || blockYear === yearKey) {
+                    block.classList.remove('hidden');
+                    const bodyId = 'year-body-' + blockYear.replace(/\s+/g, '_');
+                    const bodyEl = document.getElementById(bodyId);
+                    if (bodyEl) bodyEl.classList.remove('hidden');
+                    setYearRosterVisibility(blockYear, yearKey !== 'ALL');
+                } else {
+                    block.classList.add('hidden');
+                    setYearRosterVisibility(blockYear, false);
+                }
+            });
+        }
+
+        function filterByYearLevelFromBtn(btn) {
+            const yearKey = btn ? (btn.getAttribute('data-year-key') || 'ALL') : 'ALL';
+            filterByYearLevel(yearKey);
+        }
+
+        function toggleYearGroupBody(yearSlug) {
+            const bodyEl = document.getElementById('year-body-' + yearSlug);
+            if (bodyEl) {
+                bodyEl.classList.toggle('hidden');
+            }
+        }
+
+        function toggleYearGroupBodyFromBtn(btn) {
+            const yearSlug = btn ? btn.getAttribute('data-year-slug') : '';
+            if (yearSlug) toggleYearGroupBody(yearSlug);
+        }
+
+        function toggleSelectSectionFromInput(source) {
+            const sectionName = source ? (source.getAttribute('data-section-name') || '') : '';
+            if (!sectionName) return;
+            const checkboxes = document.querySelectorAll('.section-' + sectionName.replace(/\s+/g, '-'));
+            checkboxes.forEach(cb => {
+                cb.checked = source.checked;
+            });
+        }
+
+        function confirmDeleteStudent(linkEl) {
+            const name = linkEl ? (linkEl.getAttribute('data-student-name') || 'this student') : 'this student';
+            return confirm('Are you sure you want to delete ' + name + '?');
+        }
+
+        function deleteSelectedStudents() {
+            const selectedCheckboxes = document.querySelectorAll('.student-checkbox:checked');
+            if (selectedCheckboxes.length === 0) {
+                alert('Please select at least one student to delete.');
+                return;
+            }
+
+            if (!confirm('Are you sure you want to delete ' + selectedCheckboxes.length + ' selected student(s)?')) {
+                return;
+            }
+
+            const studentIds = Array.from(selectedCheckboxes)
+                .map(cb => parseInt(cb.value, 10))
+                .filter(id => !Number.isNaN(id));
+
+            fetch('/students/bulk-delete', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ student_ids: studentIds })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert(data.message);
+                    location.reload();
+                } else {
+                    alert('Error: ' + data.message);
+                }
+            })
+            .catch(err => {
+                alert('Network error: ' + err);
+            });
+        }
+
+        function getStudentRowMeta(el) {
+            const rowEl = el ? el.closest('.student-row-item') : null;
+            if (!rowEl) return null;
+            return {
+                rowEl,
+                rowKey: rowEl.getAttribute('data-student-row-id') || '',
+                dbId: rowEl.getAttribute('data-db-id') || '',
+                studentId: rowEl.getAttribute('data-student-id') || '',
+                fullName: rowEl.getAttribute('data-full-name') || '',
+                course: rowEl.getAttribute('data-course') || 'BSCS',
+                yearSection: rowEl.getAttribute('data-year-section') || '',
+                gender: rowEl.getAttribute('data-gender') || 'Male',
+                photoSrc: rowEl.getAttribute('data-photo-src') || ''
+            };
+        }
+
+        function toggleInlineStudentSchedule(rowKey, studentId, yearSection) {
+            const panel = document.getElementById('sched-panel-' + rowKey);
+            if (!panel) return;
+
+            const isHidden = panel.classList.contains('hidden');
+            if (!isHidden) {
+                panel.classList.add('hidden');
+                return;
+            }
+
+            panel.classList.remove('hidden');
+            fetchAndRenderRowSchedule(rowKey, studentId, yearSection);
+        }
+
+        function toggleInlineStudentScheduleFromBtn(btn) {
+            const meta = getStudentRowMeta(btn);
+            if (!meta || !meta.rowKey) return;
+            toggleInlineStudentSchedule(meta.rowKey, meta.studentId, meta.yearSection);
+        }
+
+        function normalizeScheduleFields(item) {
+            const code = item.code ?? item.class_code ?? item.subject_code ?? '';
+            const subject = item.subject ?? item.subject_code ?? '';
+            const title = item.title ?? item.subject_title ?? item.subject_name ?? item.name ?? '-';
+            const time = item.time ?? item.schedule_time ?? '';
+            const days = item.days ?? item.day ?? '';
+            const room = item.room ?? '-';
+            const unitsNum = parseFloat(item.units) || 0;
+            return { code, subject, title, time, days, room, unitsNum };
+        }
+
+        function renderScheduleRowsIntoCard(rowKey, rows) {
+            const emptyEl = document.getElementById('sched-empty-' + rowKey);
+            const wrapEl = document.getElementById('sched-table-wrap-' + rowKey);
+            const tbodyEl = document.getElementById('sched-tbody-' + rowKey);
+
+            if (!Array.isArray(rows) || !rows.length) {
+                if (wrapEl) wrapEl.classList.add('hidden');
+                if (emptyEl) emptyEl.classList.remove('hidden');
+                return;
+            }
+
+            if (tbodyEl) {
+                tbodyEl.innerHTML = rows.map(item => {
+                    const { code, subject, title, time, days, room, unitsNum } = normalizeScheduleFields(item);
+                    return `
+                        <tr class="hover:bg-slate-50">
+                            <td class="py-2 px-2.5 font-mono text-slate-700">${escapeHtml(code)}</td>
+                            <td class="py-2 px-2.5 font-bold text-slate-900 whitespace-nowrap">${escapeHtml(subject)}</td>
+                            <td class="py-2 px-2.5 text-slate-700">${escapeHtml(title)}</td>
+                            <td class="py-2 px-2.5 whitespace-nowrap text-slate-700">${escapeHtml(time)}</td>
+                            <td class="py-2 px-2.5 font-semibold text-slate-800">${escapeHtml(days)}</td>
+                            <td class="py-2 px-2.5 font-semibold text-slate-700">${escapeHtml(room)}</td>
+                            <td class="py-2 px-2.5 text-right font-mono font-bold text-slate-900">${unitsNum.toFixed(1)}</td>
+                        </tr>
+                    `;
+                }).join('');
+            }
+
+            if (emptyEl) emptyEl.classList.add('hidden');
+            if (wrapEl) wrapEl.classList.remove('hidden');
+        }
+
+        function fetchAndRenderRowSchedule(rowKey, studentId, yearSection) {
+            const safeSection = yearSection || '';
+            const loadingEl = document.getElementById('sched-loading-' + rowKey);
+            const termLabelEl = document.getElementById('term-label-' + rowKey);
+
+            if (loadedSchedules[rowKey]) {
+                if (loadingEl) loadingEl.classList.add('hidden');
+                if (termLabelEl && loadedTerms[rowKey]) {
+                    termLabelEl.innerText = loadedTerms[rowKey];
+                }
+                renderScheduleRowsIntoCard(rowKey, loadedSchedules[rowKey]);
+                return Promise.resolve(loadedSchedules[rowKey]);
+            }
+
+            if (loadingEl) loadingEl.classList.remove('hidden');
+
+            const query = `db_id=${encodeURIComponent(rowKey)}§ion=${encodeURIComponent(safeSection)}`;
+            return fetch(`/api/students/${encodeURIComponent(studentId)}/schedule?${query}`)
+                .then(res => {
+                    if (!res.ok) throw new Error('Schedule fetch failed');
+                    return res.json();
+                })
+                .then(data => {
+                    if (loadingEl) loadingEl.classList.add('hidden');
+
+                    if (!Array.isArray(data) && (data.semester || data.term || data.school_year || data.year)) {
+                        const sem = data.semester || data.term || '1st Semester';
+                        const yr = data.school_year || data.year || '2026-2027';
+                        const termText = `${sem} ${yr}`.trim();
+                        loadedTerms[rowKey] = termText;
+                        if (termLabelEl) termLabelEl.innerText = termText;
+                    }
+
+                    const rows = Array.isArray(data) ? data : (data.schedules || data.subjects || []);
+                    loadedSchedules[rowKey] = rows;
+                    renderScheduleRowsIntoCard(rowKey, rows);
+                    return rows;
+                })
+                .catch(() => {
+                    if (loadingEl) loadingEl.classList.add('hidden');
+                    renderScheduleRowsIntoCard(rowKey, []);
+                    return [];
+                });
+        }
+
+        function buildPrintRowHtml(item) {
+            const { code, subject, title, time, days, room, unitsNum } = normalizeScheduleFields(item);
+            return `
+                <tr>
+                    <td class="py-1.5 pr-3">${escapeHtml(code)}</td>
+                    <td class="py-1.5 px-3">${escapeHtml(subject)}</td>
+                    <td class="py-1.5 px-3">${escapeHtml(title)}</td>
+                    <td class="py-1.5 px-3">${escapeHtml(time)}</td>
+                    <td class="py-1.5 px-3">${escapeHtml(days)}</td>
+                    <td class="py-1.5 px-3">${escapeHtml(room)}</td>
+                    <td class="py-1.5 pl-3 text-right">${unitsNum.toFixed(1)}</td>
+                </tr>
+            `;
+        }
+
+        function syncPrintTermText(val, targetSpanId, updateStudentRow) {
+            const shouldUpdateRow = Boolean(updateStudentRow);
+            const termEl = document.getElementById(targetSpanId);
+            if (termEl) termEl.textContent = val;
+            if (shouldUpdateRow && currentPrintRowKey) {
+                loadedTerms[currentPrintRowKey] = val;
+                const cardTermEl = document.getElementById('term-label-' + currentPrintRowKey);
+                if (cardTermEl && val.trim()) cardTermEl.innerText = val.trim();
+            }
+        }
+
+        function closePrintableSheet(triggerOrId) {
+            let sheetEl = null;
+
+            if (triggerOrId && typeof triggerOrId === 'object' && triggerOrId.closest) {
+                sheetEl = triggerOrId.closest('#activePrintTarget, #printableScheduleSheet, #printableGenderSheet, [data-sheet-id="printableScheduleSheet"], [data-sheet-id="printableGenderSheet"]');
+            } else if (typeof triggerOrId === 'string') {
+                sheetEl = document.getElementById(triggerOrId)
+                    || document.querySelector(`[data-sheet-id="${triggerOrId}"]`)
+                    || document.getElementById('activePrintTarget');
+            } else {
+                sheetEl = document.getElementById('activePrintTarget');
+            }
+
+            if (sheetEl) {
+                sheetEl.classList.add('hidden');
+                const originalId = sheetEl.getAttribute('data-sheet-id');
+                if (sheetEl.id === 'activePrintTarget') {
+                    if (originalId) {
+                        sheetEl.id = originalId;
+                    } else {
+                        sheetEl.removeAttribute('id');
+                    }
+                }
+            }
+
+            document.querySelectorAll('#activePrintTarget').forEach(el => {
+                el.classList.add('hidden');
+                const originalId = el.getAttribute('data-sheet-id');
+                if (originalId) {
+                    el.id = originalId;
+                } else {
+                    el.removeAttribute('id');
+                }
+            });
+        }
+
+        function confirmAndPrintSheet(inputId) {
+            const inputEl = document.getElementById(inputId);
+            if (inputId === 'printTermInput') {
+                syncPrintTermText(inputEl ? inputEl.value : '', 'printTermInfo', true);
+            } else if (inputId === 'genderTermInput') {
+                syncPrintTermText(inputEl ? inputEl.value : '', 'genderTermInfo', false);
+            }
+            window.print();
+        }
+
+        function openSheetWithPrintTarget(sheetId, focusInputId) {
+            document.querySelectorAll('#activePrintTarget').forEach(el => {
+                const originalId = el.getAttribute('data-sheet-id');
+                if (originalId) {
+                    el.id = originalId;
+                } else {
+                    el.removeAttribute('id');
+                }
+            });
+
+            const sheetEl = document.getElementById(sheetId) || document.querySelector(`[data-sheet-id="${sheetId}"]`);
+            if (!sheetEl) {
+                window.print();
+                return;
+            }
+            sheetEl.setAttribute('data-sheet-id', sheetId);
+            sheetEl.id = 'activePrintTarget';
+            sheetEl.classList.remove('hidden');
+            const inputEl = document.getElementById(focusInputId);
+            if (inputEl) {
+                inputEl.focus();
+                inputEl.select();
+            }
+        }
+
+        function populatePrintableSheet(rowKey, studentId, fullName, course, yearSection, rows) {
+            currentPrintRowKey = rowKey;
+            const idEl = document.getElementById('printStudentId');
+            const nameEl = document.getElementById('printStudentName');
+            const secEl = document.getElementById('printCourseSection');
+            const inputEl = document.getElementById('printTermInput');
+            const termEl = document.getElementById('printTermInfo');
+            const tbodyEl = document.getElementById('printScheduleTbody');
+            const totalEl = document.getElementById('printTotalUnits');
+
+            const formattedSec = (yearSection || course || 'BSCS').trim();
+            const activeTerm = loadedTerms[rowKey] || '1st Semester 2026-2027';
+
+            if (idEl) idEl.textContent = studentId || '';
+            if (nameEl) nameEl.textContent = (fullName || '').toUpperCase();
+            if (secEl) secEl.textContent = formattedSec;
+            if (inputEl) inputEl.value = activeTerm;
+            if (termEl) termEl.textContent = activeTerm;
+
+            const safeRows = Array.isArray(rows) ? rows : [];
+            const totalUnits = safeRows.reduce((sum, r) => sum + (parseFloat(r.units) || 0), 0);
+            if (tbodyEl) {
+                tbodyEl.innerHTML = safeRows.length
+                    ? safeRows.map(buildPrintRowHtml).join('')
+                    : `<tr><td colspan="7" class="py-3 text-center">No schedule records found.</td></tr>`;
+            }
+            if (totalEl) totalEl.textContent = `Total Units: ${totalUnits.toFixed(1)}`;
+        }
+
+        function printStudentRowFromBtn(btn) {
+            const meta = getStudentRowMeta(btn);
+            if (!meta || !meta.rowKey) return;
+
+            const panelEl = document.getElementById('sched-panel-' + meta.rowKey);
+            if (panelEl) panelEl.classList.remove('hidden');
+
+            const openSheetForEditing = (rows) => {
+                populatePrintableSheet(meta.rowKey, meta.studentId, meta.fullName, meta.course, meta.yearSection, rows);
+                openSheetWithPrintTarget('printableScheduleSheet', 'printTermInput');
+            };
+
+            if (loadedSchedules[meta.rowKey]) {
+                openSheetForEditing(loadedSchedules[meta.rowKey]);
+                return;
+            }
+
+            fetchAndRenderRowSchedule(meta.rowKey, meta.studentId, meta.yearSection).then(openSheetForEditing);
+        }
+
+        function getYearGenderNamesFromJson(yearKey, genderType) {
+            if (!yearKey) return [];
+            const slug = yearKey.replace(/\s+/g, '_');
+            const prefix = genderType === 'female' ? 'json-female-' : 'json-male-';
+            const el = document.getElementById(prefix + slug);
+            if (!el) return [];
+            try {
+                const parsed = JSON.parse(el.textContent || '[]');
+                if (!Array.isArray(parsed)) return [];
+                return [...parsed].sort((a, b) =>
+                    String(a).localeCompare(String(b), undefined, { sensitivity: 'base' })
+                );
+            } catch (_) {
+                return [];
+            }
+        }
+
+        function renderStudentNameList(names, emptyLabel) {
+            if (!Array.isArray(names) || !names.length) {
+                return `<p class="italic text-slate-500">${escapeHtml(emptyLabel)}</p>`;
+            }
+            return `<ol class="list-decimal list-inside space-y-0.5">${names.map(n => `<li>${escapeHtml(n)}</li>`).join('')}</ol>`;
+        }
+
+        function openYearGenderPrint(yearKey) {
+            const slug = yearKey.replace(/\s+/g, '_');
+            const blockEl = document.getElementById('year-group-' + slug);
+            if (!blockEl) return;
+
+            const yearTitle = blockEl.getAttribute('data-year-title') || yearKey;
+            const maleCount = parseInt(blockEl.getAttribute('data-year-male') || '0', 10) || 0;
+            const femaleCount = parseInt(blockEl.getAttribute('data-year-female') || '0', 10) || 0;
+            const totalCount = parseInt(blockEl.getAttribute('data-year-total') || '0', 10) || 0;
+            const maleNames = getYearGenderNamesFromJson(yearKey, 'male');
+            const femaleNames = getYearGenderNamesFromJson(yearKey, 'female');
+
+            const scopeEl = document.getElementById('genderReportScope');
+            const subtitleEl = document.getElementById('genderPrintSubtitle');
+            const containerEl = document.getElementById('genderIndividualSections');
+            const totalsEl = document.getElementById('genderSummaryTotals');
+            const termInputEl = document.getElementById('genderTermInput');
+            const termTextEl = document.getElementById('genderTermInfo');
+
+            if (scopeEl) scopeEl.textContent = `YEAR LEVEL: ${yearTitle.toUpperCase()} ONLY`;
+            if (subtitleEl) subtitleEl.textContent = `Printing ${yearTitle} only (alphabetical Female and Male list)`;
+
+            const currentTerm = (termInputEl && termInputEl.value.trim()) ? termInputEl.value.trim() : '1st Semester 2026-2027';
+            if (termInputEl) termInputEl.value = currentTerm;
+            if (termTextEl) termTextEl.textContent = currentTerm;
+
+            if (containerEl) {
+                containerEl.innerHTML = `
+                    <div class="gender-section-block border border-slate-300 rounded-lg p-3">
+                        <div class="flex flex-wrap justify-between items-center gap-2 pb-1.5 mb-2 border-b border-slate-300 font-bold">
+                            <span>${escapeHtml(yearTitle)}</span>
+                            <span>Female: ${femaleCount} | Male: ${maleCount} | Total: ${totalCount}</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <div>
+                                <p class="font-bold uppercase text-[11px] mb-1">Female (${femaleCount})</p>
+                                ${renderStudentNameList(femaleNames, `No Female students in ${yearTitle}`)}
+                            </div>
+                            <div>
+                                <p class="font-bold uppercase text-[11px] mb-1">Male (${maleCount})</p>
+                                ${renderStudentNameList(maleNames, `No Male students in ${yearTitle}`)}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+
+            if (totalsEl) {
+                totalsEl.innerHTML = `
+                    <span>Female: ${femaleCount}</span>
+                    <span>Male: ${maleCount}</span>
+                    <span>Total (${escapeHtml(yearTitle)}): ${totalCount}</span>
+                `;
+            }
+
+            openSheetWithPrintTarget('printableGenderSheet', 'genderTermInput');
+        }
+
+        function openYearGenderPrintFromBtn(btn) {
+            const yearKey = btn ? (btn.getAttribute('data-year-key') || '') : '';
+            if (yearKey) openYearGenderPrint(yearKey);
+        }
+
+        function openEditStudentModalFromBtn(btn) {
+            const meta = getStudentRowMeta(btn);
+            if (!meta) return;
+
+            document.getElementById('editDbId').value = meta.dbId;
+            document.getElementById('editStudentCodeId').value = meta.studentId;
+            document.getElementById('modalId').innerText = 'ID: ' + meta.studentId;
+            document.getElementById('modalName').innerText = meta.fullName;
+            document.getElementById('modalCourse').innerText = (meta.course || 'BSCS') + ' - ' + (meta.yearSection || '');
+
+            const photoImg = document.getElementById('modalPhoto');
+            photoImg.src = (meta.photoSrc && meta.photoSrc.trim() !== '')
+                ? meta.photoSrc + '?' + new Date().getTime()
+                : 'https://via.placeholder.com/150?text=No+Photo';
+
+            document.getElementById('editFullName').value = meta.fullName;
+            document.getElementById('editCourse').value = meta.course;
+
+            const normalizedSec = (meta.yearSection || '').replace(/\s*-\s*/g, '-').trim();
+            const secSelect = document.getElementById('editYearSection');
+            secSelect.value = Array.from(secSelect.options).some(o => o.value === normalizedSec) ? normalizedSec : 'BSCS 4-C';
+
+            document.getElementById('editGender').value = meta.gender || 'Male';
+            document.getElementById('capturedImageBase64').value = '';
+            stopCamera();
+
+            const modal = document.getElementById('studentModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeModal() {
+            stopCamera();
+            const modal = document.getElementById('studentModal');
+            modal.classList.remove('flex');
+            modal.classList.add('hidden');
+        }
+
+        function startCamera() {
+            const video = document.getElementById('video');
+            const container = document.getElementById('cameraContainer');
+            const status = document.getElementById('cameraStatus');
+
+            navigator.mediaDevices.getUserMedia({
+                video: { width: { ideal: 1280 }, height: { ideal: 720 }, focusMode: 'continuous' }
+            })
+            .then(stream => {
+                videoStream = stream;
+                video.srcObject = stream;
+                container.classList.remove('hidden');
+                status.innerText = 'Camera active (High-Focal Focus)';
+                status.className = 'text-[11px] text-emerald-600 font-bold';
+            })
+            .catch(err => {
+                alert('Unable to access camera: ' + err);
+            });
+        }
+
+        function stopCamera() {
+            if (videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
+            }
+            const container = document.getElementById('cameraContainer');
+            if (container) container.classList.add('hidden');
+            const status = document.getElementById('cameraStatus');
+            if (status) {
+                status.innerText = 'Camera is inactive';
+                status.className = 'text-[11px] text-slate-400 italic';
+            }
+        }
+
+        function capturePhoto() {
+            const video = document.getElementById('video');
+            const canvas = document.getElementById('canvas');
+            canvas.width = video.videoWidth || 1280;
+            canvas.height = video.videoHeight || 720;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            const imageDataUrl = canvas.toDataURL('image/jpeg', 0.95);
+            document.getElementById('capturedImageBase64').value = imageDataUrl;
+            document.getElementById('cameraStatus').innerText = 'Face captured successfully! Ready to save.';
+            document.getElementById('cameraStatus').className = 'text-[11px] text-emerald-600 font-bold';
+            stopCamera();
+        }
+
+        function saveStudentChanges() {
+            const dbId = document.getElementById('editDbId').value;
+            const fullName = document.getElementById('editFullName').value.trim();
+            const course = document.getElementById('editCourse').value.trim();
+            const yearSection = document.getElementById('editYearSection').value;
+            const gender = document.getElementById('editGender').value;
+            const photoBase64 = document.getElementById('capturedImageBase64').value;
+
+            if (!fullName) {
+                alert('Full name is required.');
+                return;
+            }
+
+            fetch(`/students/${encodeURIComponent(dbId)}/update`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    full_name: fullName,
+                    course: course,
+                    year_section: yearSection,
+                    gender: gender,
+                    photo_base64: photoBase64 || null
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert(data.message || 'Student updated successfully.');
+                    location.reload();
+                } else {
+                    alert('Error: ' + (data.message || 'Failed to update student.'));
+                }
+            })
+            .catch(err => {
+                alert('Network error: ' + err);
+            });
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,991 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live Attendance Scan - CETC Department</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #fff5f7 50%, #f0f9ff 100%);
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(226, 232, 240, 0.85);
+            box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.04), 0 2px 6px -1px rgba(244, 63, 94, 0.04);
+            transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .glass-card:hover {
+            box-shadow: 0 16px 30px -8px rgba(244, 63, 94, 0.10), 0 4px 10px -2px rgba(14, 165, 233, 0.06);
+            border-color: rgba(251, 113, 133, 0.45);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="text-slate-700 flex h-screen overflow-hidden">
+
+    <!-- LIGHT SIDEBAR -->
+    <aside class="w-64 bg-white/95 backdrop-blur-md text-slate-600 flex flex-col justify-between p-4 flex-shrink-0 shadow-sm relative z-20 border-r border-rose-100/90">
+        <div>
+            <div class="flex items-center gap-3 px-3 py-4 mb-6 border-b border-rose-100">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-rose-500 to-pink-500 flex items-center justify-center text-white shadow-sm shadow-rose-200">
+                    <i class="fa-solid fa-graduation-cap text-lg"></i>
+                </div>
+                <div>
+                    <span class="font-extrabold text-base text-slate-800 block tracking-tight">CETC Attendance</span>
+                    <span class="text-[9px] bg-rose-50 text-rose-600 font-extrabold px-2 py-0.5 rounded-full uppercase tracking-wider border border-rose-200/80">
+                        {{ current_user.role if current_user.is_authenticated else 'Guest' }}
+                    </span>
+                </div>
+            </div>
+
+            <nav class="space-y-1.5">
+                {% if current_user.role in ['Administrator', 'Teacher'] %}
+                <a href="{{ url_for('dashboard') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-house text-base w-5 text-rose-500"></i> Dashboard
+                </a>
+                {% endif %}
+
+                {% if current_user.role == 'Administrator' %}
+                <a href="{{ url_for('register_face') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-face-smile text-base w-5 text-sky-500"></i> Face Registration
+                </a>
+                <a href="{{ url_for('faculty') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-chalkboard-user text-base w-5 text-violet-500"></i> Faculty Management
+                </a>
+                {% endif %}
+
+                {% if current_user.role in ['Administrator', 'Teacher'] %}
+                <a href="{{ url_for('students') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-user-group text-base w-5 text-emerald-500"></i> Students
+                </a>
+                <a href="{{ url_for('attendance_scan') }}" class="flex items-center gap-3.5 px-4 py-3 bg-gradient-to-r from-rose-500 to-pink-500 text-white rounded-2xl font-semibold shadow-sm shadow-rose-200 transition text-sm">
+                    <i class="fa-solid fa-camera-retro text-base w-5"></i> Live Attendance Scan
+                </a>
+                <a href="{{ url_for('schedules_page') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-calendar-days text-base w-5 text-amber-500"></i> Class Schedules
+                </a>
+                {% endif %}
+
+                <a href="{{ url_for('reports') }}" class="flex items-center gap-3.5 px-4 py-3 hover:bg-rose-50/70 text-slate-600 hover:text-rose-600 rounded-2xl transition font-medium text-sm">
+                    <i class="fa-solid fa-file-invoice text-base w-5 text-indigo-500"></i> Attendance Reports
+                </a>
+            </nav>
+        </div>
+
+        <div class="pt-4 border-t border-rose-100">
+            <a href="{{ url_for('logout') }}" class="flex items-center justify-between px-4 py-3 bg-rose-50/80 hover:bg-rose-100/80 text-rose-600 rounded-2xl transition text-sm font-semibold border border-rose-200/70">
+                <span class="truncate">@{{ current_user.username if current_user.is_authenticated else 'user' }}</span>
+                <i class="fa-solid fa-right-from-bracket"></i>
+            </a>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="flex-1 overflow-y-auto p-6 sm:p-8 flex flex-col custom-scrollbar">
+        <div class="flex flex-wrap justify-between items-center gap-4 mb-6 pb-4 border-b border-slate-200/70">
+            <div>
+                <h1 class="text-xl font-extrabold text-slate-800 tracking-tight">Live Scan Attendance</h1>
+                <p class="text-xs text-slate-500">Face Detection, Measurement & Anti-Spoofing Verification</p>
+            </div>
+            <div class="glass-card px-5 py-2.5 rounded-2xl text-right bg-white/90">
+                <div id="liveClock" class="text-sm font-extrabold text-rose-600 tracking-wider">00:00:00 AM</div>
+                <div id="liveDate" class="text-[10px] text-slate-400 font-semibold">Loading Date...</div>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 flex-1">
+            <!-- CAMERA & LIVE FACE MESH SECTION -->
+            <div class="lg:col-span-2 glass-card p-6 rounded-3xl flex flex-col items-center justify-between relative bg-gradient-to-b from-white to-rose-50/25">
+                
+                <div id="scannerBox" class="relative w-full max-w-xl aspect-video bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center border-4 border-rose-400/90 transition-all duration-300 shadow-lg">
+                    <video id="videoElement" autoplay playsinline muted class="w-full h-full object-cover"></video>
+
+                    <!-- Dynamic Mesh Canvas: Lalabas lang kapag may na-detect na mukha -->
+                    <canvas id="faceMeshCanvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
+
+                    <!-- Measuring Progress Overlay (Lumalabas kapag may mukha at nagme-measure) -->
+                    <div id="measuringOverlay" class="hidden absolute top-3 left-3 right-3 bg-slate-900/85 backdrop-blur-md border border-white/15 rounded-xl px-4 py-2.5 text-white pointer-events-none z-10">
+                        <div class="flex justify-between items-center text-[11px] font-bold mb-1.5">
+                            <span id="measuringLabel" class="flex items-center gap-2 text-rose-200">
+                                <i class="fa-solid fa-ruler-combined text-rose-400"></i> Measuring Face...
+                            </span>
+                            <span id="measuringPercent" class="font-mono text-rose-300">0%</span>
+                        </div>
+                        <div class="w-full h-1.5 bg-slate-700 rounded-full overflow-hidden">
+                            <div id="measuringBar" class="h-full w-0 bg-gradient-to-r from-rose-500 to-pink-400 transition-all duration-150"></div>
+                        </div>
+                    </div>
+
+                    <div class="absolute bottom-3 left-3 right-3 text-center pointer-events-none z-10">
+                        <span id="scannerStatusText" class="inline-block bg-slate-900/85 backdrop-blur-md text-white px-4 py-2 rounded-full text-[11px] font-bold tracking-wider uppercase border border-white/20 shadow-md">
+                            BUKSAN MUNA ANG CAMERA BAGO MAG-SCAN.
+                        </span>
+                    </div>
+                </div>
+
+                <div class="flex flex-wrap gap-4 mt-5 w-full max-w-xl justify-center">
+                    <button type="button" onclick="startCameraStream()" class="bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white font-bold px-6 py-3 rounded-2xl text-xs transition shadow-sm shadow-emerald-200 flex items-center gap-2 cursor-pointer active:scale-95">
+                        <i class="fa-solid fa-play"></i> Start Camera
+                    </button>
+                    <button type="button" onclick="stopCameraStream()" class="bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white font-bold px-6 py-3 rounded-2xl text-xs transition shadow-sm shadow-rose-200 flex items-center gap-2 cursor-pointer active:scale-95">
+                        <i class="fa-solid fa-stop"></i> Stop Camera
+                    </button>
+                </div>
+            </div>
+
+            <!-- RIGHT COLUMN: SUBJECT CONTROL + ANTI-SPOOFING + RESULT CARD -->
+            <div class="space-y-5 flex flex-col justify-between">
+                <div class="glass-card p-5 rounded-3xl">
+                    <div class="flex items-center gap-3 mb-3">
+                        <div class="w-9 h-9 rounded-xl bg-rose-50 text-rose-500 border border-rose-200/70 flex items-center justify-center text-sm font-bold">
+                            <i class="fa-solid fa-user-check"></i>
+                        </div>
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-sm">Facial Recognition Attendance</h3>
+                            <p class="text-[11px] text-slate-400">CETC Department Attendance Module</p>
+                        </div>
+                    </div>
+
+                    {% set default_subject = subject_options[0].subject_name if subject_options else '' %}
+
+                    <div class="space-y-3">
+                        <div class="relative">
+                            <label for="attendanceSubject" class="block text-[10px] font-extrabold text-slate-400 uppercase tracking-wider mb-1">SUBJECT (FROM CLASS SCHEDULES)</label>
+                            <div class="relative">
+                                <input
+                                    type="text"
+                                    id="attendanceSubject"
+                                    autocomplete="off"
+                                    placeholder="{{ 'Hanapin o pumili ng subject...' if subject_options else 'Walang subject sa Class Schedules' }}"
+                                    value="{{ default_subject }}"
+                                    class="w-full px-4 py-2.5 pr-10 border border-slate-200 rounded-2xl text-xs font-semibold text-slate-800 focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500 focus:outline-none bg-slate-50/80 focus:bg-white transition"
+                                >
+                                <button
+                                    type="button"
+                                    id="toggleSubjectDropdownBtn"
+                                    title="Show scheduled subjects"
+                                    class="absolute inset-y-0 right-0 px-3 flex items-center text-slate-400 hover:text-rose-600 transition cursor-pointer"
+                                >
+                                    <i class="fa-solid fa-chevron-down text-xs"></i>
+                                </button>
+                            </div>
+
+                            <div
+                                id="subjectDropdownList"
+                                class="hidden absolute left-0 right-0 mt-1.5 bg-white border border-slate-200 rounded-2xl shadow-xl max-h-52 overflow-y-auto z-30 divide-y divide-slate-100 custom-scrollbar"
+                            >
+                                {% if subject_options %}
+                                    {% for item in subject_options %}
+                                    <button
+                                        type="button"
+                                        data-subject="{{ item.subject_name }}"
+                                        class="subject-choice-btn w-full text-left px-4 py-2.5 hover:bg-rose-50/80 transition flex items-center justify-between gap-2 cursor-pointer"
+                                    >
+                                        <div>
+                                            <p class="text-xs font-bold text-slate-800">{{ item.subject_name }}</p>
+                                            <p class="text-[10px] text-slate-400">
+                                                {{ item.section }}
+                                                {% if item.schedule_days %} • {{ item.schedule_days }}{% endif %}
+                                                {% if item.start_time and item.end_time %} • {{ item.start_time }} - {{ item.end_time }}{% endif %}
+                                            </p>
+                                        </div>
+                                        <span class="text-[10px] font-bold text-rose-600 bg-rose-50 border border-rose-200/70 px-2 py-0.5 rounded-full">Select</span>
+                                    </button>
+                                    {% endfor %}
+                                {% else %}
+                                    <div class="px-4 py-3 text-[11px] text-slate-400">
+                                        Walang naka-assign na subject sa Class Schedules. Magdagdag muna sa <a href="{{ url_for('schedules_page') }}" class="text-rose-600 font-bold underline">Class Schedules</a>.
+                                    </div>
+                                {% endif %}
+                            </div>
+                        </div>
+
+                        <button id="scanBtn" type="button" onclick="recordAttendanceWithCamera()" class="w-full bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 disabled:opacity-60 disabled:cursor-not-allowed text-white font-bold py-3 rounded-2xl text-xs transition shadow-sm shadow-rose-200 flex items-center justify-center gap-2 cursor-pointer active:scale-[0.99]">
+                            <i class="fa-solid fa-camera-retro"></i> <span id="scanBtnText">Record Attendance (Face Scan)</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- ANTI-SPOOFING CHECK CARD -->
+                <div class="glass-card p-4 rounded-3xl border border-slate-200/80">
+                    <div class="flex items-center justify-between mb-2.5">
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-slate-700 flex items-center gap-2">
+                            <i class="fa-solid fa-shield-halved text-rose-500"></i> Anti-Spoofing Check
+                        </span>
+                        <span id="spoofBadge" class="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500">Standby</span>
+                    </div>
+                    <div class="space-y-1.5 text-xs">
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-600">Live Face Detection</span>
+                            <span id="checkLiveFace" class="font-bold text-slate-400"><i class="fa-regular fa-circle mr-1"></i>Pending</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-600">Face Measurement</span>
+                            <span id="checkFaceMeasure" class="font-bold text-slate-400"><i class="fa-regular fa-circle mr-1"></i>Pending</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-600">Match with Database</span>
+                            <span id="checkDbMatch" class="font-bold text-slate-400"><i class="fa-regular fa-circle mr-1"></i>Pending</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- RESULT CARD -->
+                <div id="resultCard" class="glass-card p-4 rounded-3xl border border-slate-200/80">
+                    <div id="resultIdleState" class="text-center py-2 text-xs text-slate-400 italic">
+                        Tumapat sa camera upang makita at masukat ang mukha bago i-record ang attendance.
+                    </div>
+
+                    <div id="resultConfirmedState" class="hidden bg-emerald-50/90 border border-emerald-200 rounded-2xl p-3.5">
+                        <div class="flex items-center justify-between gap-2 mb-1.5">
+                            <span class="text-xs font-extrabold text-emerald-700 flex items-center gap-1.5">
+                                <i class="fa-solid fa-circle-check"></i> Attendance Confirmed!
+                            </span>
+                            <span id="resStatusBadge" class="text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white">PRESENT</span>
+                        </div>
+                        <p id="resStudentName" class="text-sm font-black text-slate-800">---</p>
+                        <p class="text-[11px] text-slate-600 mt-0.5">
+                            ID: <strong id="resStudentId">---</strong> • Subject: <strong id="resSubject">---</strong>
+                        </p>
+                        <p class="text-[11px] text-slate-500 mt-0.5">
+                            Time: <span id="resTime" class="font-mono font-semibold text-slate-700">---</span> • Match: <span id="resConfidence" class="font-bold text-emerald-700">---</span>
+                        </p>
+                    </div>
+
+                    <div id="resultDeniedState" class="hidden bg-rose-50/90 border border-rose-200 rounded-2xl p-3.5">
+                        <div class="flex items-center gap-1.5 text-xs font-extrabold text-rose-700 mb-1">
+                            <i class="fa-solid fa-ban"></i> Access Denied!
+                        </div>
+                        <p id="deniedReason" class="text-xs font-semibold text-rose-800">Face mismatch or measurement check failed.</p>
+                    </div>
+                </div>
+
+                <!-- RECENT SCANS TODAY -->
+                <div class="glass-card p-4 rounded-3xl">
+                    <h4 class="font-extrabold text-[10px] text-slate-400 uppercase tracking-wider mb-2.5"><i class="fa-solid fa-clock-rotate-left mr-1 text-rose-400"></i> RECENT SCANS TODAY</h4>
+                    <div id="recentScansList" class="space-y-2 max-h-32 overflow-y-auto text-xs text-slate-600 custom-scrollbar pr-1">
+                        <p class="italic text-slate-400 text-center py-2">No recent attendance recorded yet.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- SCRIPT -->
+    <script>
+        let isScanning = false;
+        let resetTimer = null;
+        let mediaStream = null;
+        let previousFrameSample = null;
+        let modelsLoaded = false;
+        let trackingInterval = null;
+        let latestFaceMeasurement = null;
+        let faceDetectedNow = false;
+        let resultBannerTone = null; // null | 'confirmed' | 'denied'
+
+        const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api/model';
+
+        async function loadFaceModelsIfNeeded() {
+            if (modelsLoaded || typeof faceapi === 'undefined') return;
+            try {
+                await Promise.all([
+                    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+                    faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL)
+                ]);
+                modelsLoaded = true;
+            } catch (err) {
+                console.warn("Face landmark models unavailable offline/blocked:", err);
+            }
+        }
+
+        function computeProportionsFromLandmarks(landmarks, box) {
+            if (!landmarks || !box || box.width <= 0 || box.height <= 0) return null;
+            const leftEye = landmarks.getLeftEye();
+            const rightEye = landmarks.getRightEye();
+            const nose = landmarks.getNose();
+            const mouth = landmarks.getMouth();
+
+            const avgPt = (pts) => {
+                const sum = pts.reduce((acc, p) => ({ x: acc.x + p.x, y: acc.y + p.y }), { x: 0, y: 0 });
+                return { x: sum.x / pts.length, y: sum.y / pts.length };
+            };
+
+            const le = avgPt(leftEye);
+            const re = avgPt(rightEye);
+            const ns = avgPt(nose);
+            const mo = avgPt(mouth);
+
+            const eyeDist = Math.hypot(re.x - le.x, re.y - le.y);
+            const eyeCenter = { x: (le.x + re.x) * 0.5, y: (le.y + re.y) * 0.5 };
+            const eyeToNose = Math.hypot(ns.x - eyeCenter.x, ns.y - eyeCenter.y);
+            const noseToMouth = Math.hypot(mo.x - ns.x, mo.y - ns.y);
+
+            return {
+                eye_to_width_ratio: Number((eyeDist / box.width).toFixed(4)),
+                eye_to_nose_ratio: Number((eyeToNose / box.height).toFixed(4)),
+                nose_to_mouth_ratio: Number((noseToMouth / box.height).toFixed(4)),
+                box_wh_ratio: Number((box.width / box.height).toFixed(4))
+            };
+        }
+
+        function drawDetectedFaceMesh(ctx, canvas, detection, mirrorScaleX) {
+            const box = detection.box;
+            const landmarks = detection.landmarks;
+
+            const mapX = (x) => mirrorScaleX ? (canvas.width - x) : x;
+            const x1 = mapX(box.x);
+            const x2 = mapX(box.x + box.width);
+            const leftX = Math.min(x1, x2);
+            const rightX = Math.max(x1, x2);
+            const topY = box.y;
+            const bottomY = box.y + box.height;
+            const w = rightX - leftX;
+            const h = bottomY - topY;
+
+            let strokeColor = 'rgba(251, 113, 133, 0.85)';
+            let dotColor = 'rgba(255, 255, 255, 0.95)';
+            let glowColor = 'rgba(244, 63, 94, 0.75)';
+
+            if (resultBannerTone === 'confirmed') {
+                strokeColor = 'rgba(16, 185, 129, 0.9)';
+                dotColor = 'rgba(209, 250, 229, 1)';
+                glowColor = 'rgba(16, 185, 129, 0.8)';
+            } else if (resultBannerTone === 'denied') {
+                strokeColor = 'rgba(225, 29, 72, 0.92)';
+                dotColor = 'rgba(254, 226, 226, 1)';
+                glowColor = 'rgba(225, 29, 72, 0.85)';
+            }
+
+            ctx.save();
+            ctx.shadowBlur = 8;
+            ctx.shadowColor = glowColor;
+
+            // Bounding brackets around detected face
+            const cLen = Math.min(w, h) * 0.16;
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.moveTo(leftX, topY + cLen); ctx.lineTo(leftX, topY); ctx.lineTo(leftX + cLen, topY);
+            ctx.moveTo(rightX - cLen, topY); ctx.lineTo(rightX, topY); ctx.lineTo(rightX, topY + cLen);
+            ctx.moveTo(leftX, bottomY - cLen); ctx.lineTo(leftX, bottomY); ctx.lineTo(leftX + cLen, bottomY);
+            ctx.moveTo(rightX - cLen, bottomY); ctx.lineTo(rightX, bottomY); ctx.lineTo(rightX, bottomY - cLen);
+            ctx.stroke();
+
+            if (landmarks && landmarks.positions && landmarks.positions.length > 0) {
+                const pts = landmarks.positions.map((p) => ({ x: mapX(p.x), y: p.y }));
+
+                // Connect facial contour & key feature lines
+                const connectSequence = (indices, closeLoop = false) => {
+                    if (!indices.length) return;
+                    ctx.beginPath();
+                    ctx.moveTo(pts[indices[0]].x, pts[indices[0]].y);
+                    for (let i = 1; i < indices.length; i++) {
+                        ctx.lineTo(pts[indices[i]].x, pts[indices[i]].y);
+                    }
+                    if (closeLoop) ctx.closePath();
+                    ctx.stroke();
+                };
+
+                ctx.lineWidth = 1.25;
+                // Jawline (0..16)
+                connectSequence([...Array(17).keys()], false);
+                // Eyebrows
+                connectSequence([17, 18, 19, 20, 21], false);
+                connectSequence([22, 23, 24, 25, 26], false);
+                // Nose
+                connectSequence([27, 28, 29, 30], false);
+                connectSequence([31, 32, 33, 34, 35], false);
+                // Eyes
+                connectSequence([36, 37, 38, 39, 40, 41], true);
+                connectSequence([42, 43, 44, 45, 46, 47], true);
+                // Mouth
+                connectSequence([48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59], true);
+
+                // Measurement cross-lines (eye distance & vertical alignment)
+                const leftEyePt = pts[36];
+                const rightEyePt = pts[45];
+                const noseTipPt = pts[30];
+                const chinPt = pts[8];
+                if (leftEyePt && rightEyePt && noseTipPt && chinPt) {
+                    ctx.save();
+                    ctx.setLineDash([4, 3]);
+                    ctx.strokeStyle = 'rgba(255, 255, 255, 0.65)';
+                    ctx.lineWidth = 1;
+                    ctx.beginPath();
+                    ctx.moveTo(leftEyePt.x, leftEyePt.y);
+                    ctx.lineTo(rightEyePt.x, rightEyePt.y);
+                    const midEyeX = (leftEyePt.x + rightEyePt.x) * 0.5;
+                    const midEyeY = (leftEyePt.y + rightEyePt.y) * 0.5;
+                    ctx.moveTo(midEyeX, midEyeY);
+                    ctx.lineTo(noseTipPt.x, noseTipPt.y);
+                    ctx.lineTo(chinPt.x, chinPt.y);
+                    ctx.stroke();
+                    ctx.restore();
+                }
+
+                // Landmark dots
+                ctx.fillStyle = dotColor;
+                pts.forEach((pt, idx) => {
+                    const r = (idx % 3 === 0) ? 2.4 : 1.7;
+                    ctx.beginPath();
+                    ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
+                    ctx.fill();
+                });
+            }
+
+            ctx.restore();
+        }
+
+        function startLiveFaceTracking() {
+            stopLiveFaceTracking();
+            const videoElem = document.getElementById('videoElement');
+            const canvas = document.getElementById('faceMeshCanvas');
+            const statusText = document.getElementById('scannerStatusText');
+            const measureOverlay = document.getElementById('measuringOverlay');
+
+            trackingInterval = setInterval(async () => {
+                if (!mediaStream || !videoElem || videoElem.readyState < 2 || !canvas) return;
+
+                const rect = canvas.getBoundingClientRect();
+                const dpr = window.devicePixelRatio || 1;
+                const targetW = Math.max(1, Math.floor(rect.width * dpr));
+                const targetH = Math.max(1, Math.floor(rect.height * dpr));
+                if (canvas.width !== targetW || canvas.height !== targetH) {
+                    canvas.width = targetW;
+                    canvas.height = targetH;
+                }
+
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+                if (!modelsLoaded) {
+                    faceDetectedNow = false;
+                    latestFaceMeasurement = null;
+                    return;
+                }
+
+                // Compute scale between video natural resolution and displayed canvas
+                const vidW = videoElem.videoWidth || 640;
+                const vidH = videoElem.videoHeight || 480;
+                const scaleX = canvas.width / vidW;
+                const scaleY = canvas.height / vidH;
+
+                const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 });
+                const detections = await faceapi.detectAllFaces(videoElem, options).withFaceLandmarks();
+
+                if (!detections || detections.length === 0) {
+                    faceDetectedNow = false;
+                    latestFaceMeasurement = null;
+                    if (measureOverlay && !isScanning) measureOverlay.classList.add('hidden');
+                    if (!isScanning && !resultBannerTone) {
+                        statusText.innerText = "TUMAPAT SA CAMERA UPANG MASUKAT ANG MUKHA.";
+                    }
+                    return;
+                }
+
+                if (detections.length > 1) {
+                    faceDetectedNow = false;
+                    latestFaceMeasurement = null;
+                    if (measureOverlay && !isScanning) measureOverlay.classList.add('hidden');
+                    if (!isScanning) {
+                        statusText.innerText = "ISANG MUKHA LANG DAPAT ANG NAKATAPAT SA CAMERA.";
+                    }
+                    return;
+                }
+
+                const det = detections[0];
+                const scaledBox = {
+                    x: det.detection.box.x * scaleX,
+                    y: det.detection.box.y * scaleY,
+                    width: det.detection.box.width * scaleX,
+                    height: det.detection.box.height * scaleY
+                };
+                const scaledLandmarks = {
+                    positions: det.landmarks.positions.map((p) => ({ x: p.x * scaleX, y: p.y * scaleY })),
+                    getLeftEye: () => det.landmarks.getLeftEye().map((p) => ({ x: p.x * scaleX, y: p.y * scaleY })),
+                    getRightEye: () => det.landmarks.getRightEye().map((p) => ({ x: p.x * scaleX, y: p.y * scaleY })),
+                    getNose: () => det.landmarks.getNose().map((p) => ({ x: p.x * scaleX, y: p.y * scaleY })),
+                    getMouth: () => det.landmarks.getMouth().map((p) => ({ x: p.x * scaleX, y: p.y * scaleY }))
+                };
+
+                faceDetectedNow = true;
+                latestFaceMeasurement = computeProportionsFromLandmarks(det.landmarks, det.detection.box);
+
+                drawDetectedFaceMesh(ctx, canvas, { box: scaledBox, landmarks: scaledLandmarks }, false);
+
+                if (!isScanning) {
+                    if (measureOverlay) {
+                        measureOverlay.classList.remove('hidden');
+                        setMeasuringProgress(70, 'Face Measured - Ready to Scan');
+                    }
+                    if (!resultBannerTone) {
+                        statusText.innerText = "MUKHA NAKA-DETECT & NASUKAT. I-CLICK ANG RECORD ATTENDANCE.";
+                    }
+                }
+            }, 130);
+        }
+
+        function stopLiveFaceTracking() {
+            if (trackingInterval) {
+                clearInterval(trackingInterval);
+                trackingInterval = null;
+            }
+            faceDetectedNow = false;
+            latestFaceMeasurement = null;
+            const canvas = document.getElementById('faceMeshCanvas');
+            if (canvas) {
+                const ctx = canvas.getContext('2d');
+                ctx.clearRect(0, 0, canvas.width, canvas.height);
+            }
+        }
+
+        // Searchable Subject Dropdown from Class Schedules
+        (function () {
+            const subjectInput = document.getElementById('attendanceSubject');
+            const dropdownList = document.getElementById('subjectDropdownList');
+            const toggleBtn = document.getElementById('toggleSubjectDropdownBtn');
+            const choices = Array.from(document.querySelectorAll('.subject-choice-btn'));
+
+            if (!subjectInput || !dropdownList) return;
+
+            function showAllChoices() {
+                choices.forEach((btn) => btn.classList.remove('hidden'));
+                dropdownList.classList.remove('hidden');
+            }
+
+            function filterDropdown(query) {
+                const q = (query || '').trim().toLowerCase();
+                if (!q) {
+                    showAllChoices();
+                    return;
+                }
+                const matches = choices.filter((btn) => btn.innerText.toLowerCase().includes(q));
+                if (matches.length === 0) {
+                    showAllChoices();
+                    return;
+                }
+                choices.forEach((btn) => {
+                    btn.classList.toggle('hidden', !btn.innerText.toLowerCase().includes(q));
+                });
+                dropdownList.classList.remove('hidden');
+            }
+
+            subjectInput.addEventListener('focus', () => showAllChoices());
+            subjectInput.addEventListener('input', () => filterDropdown(subjectInput.value));
+
+            if (toggleBtn) {
+                toggleBtn.addEventListener('click', (e) => {
+                    e.preventDefault();
+                    if (dropdownList.classList.contains('hidden')) {
+                        showAllChoices();
+                    } else {
+                        dropdownList.classList.add('hidden');
+                    }
+                });
+            }
+
+            choices.forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    subjectInput.value = btn.getAttribute('data-subject') || '';
+                    dropdownList.classList.add('hidden');
+                });
+            });
+
+            document.addEventListener('click', (e) => {
+                if (
+                    !subjectInput.contains(e.target) &&
+                    !dropdownList.contains(e.target) &&
+                    (!toggleBtn || !toggleBtn.contains(e.target))
+                ) {
+                    dropdownList.classList.add('hidden');
+                }
+            });
+        })();
+
+        // Live Clock
+        function updateLiveClock() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+            const dateStr = now.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
+            
+            const clockEl = document.getElementById('liveClock');
+            const dateEl = document.getElementById('liveDate');
+            if (clockEl) clockEl.innerText = timeStr;
+            if (dateEl) dateEl.innerText = dateStr;
+        }
+        setInterval(updateLiveClock, 1000);
+        updateLiveClock();
+
+        // Audio Beep Sounds
+        function playSound(type) {
+            try {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (!AudioContext) return;
+                const ctx = new AudioContext();
+
+                if (type === 'success') {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+                    osc.frequency.setValueAtTime(880, ctx.currentTime + 0.1);
+                    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.3);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.3);
+                } else {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(220, ctx.currentTime);
+                    osc.frequency.setValueAtTime(150, ctx.currentTime + 0.15); 
+                    gain.gain.setValueAtTime(0.2, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+                    osc.connect(gain);
+                    gain.connect(ctx.destination);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.35);
+                }
+            } catch (e) {
+                console.log("Audio play error:", e);
+            }
+        }
+
+        function setScanButtonLoading(loading) {
+            const btn = document.getElementById('scanBtn');
+            const btnText = document.getElementById('scanBtnText');
+            const overlay = document.getElementById('measuringOverlay');
+            if (!btn || !btnText) return;
+            btn.disabled = loading;
+            btnText.innerText = loading ? 'Measuring Face...' : 'Record Attendance (Face Scan)';
+            if (overlay && loading) overlay.classList.remove('hidden');
+        }
+
+        function setMeasuringProgress(pct, label) {
+            const bar = document.getElementById('measuringBar');
+            const pctEl = document.getElementById('measuringPercent');
+            const lblEl = document.getElementById('measuringLabel');
+            if (bar) bar.style.width = `${pct}%`;
+            if (pctEl) pctEl.innerText = `${pct}%`;
+            if (lblEl && label) {
+                lblEl.innerHTML = `<i class="fa-solid fa-ruler-combined text-rose-400"></i> ${label}`;
+            }
+        }
+
+        function updateSpoofCheckItem(elId, state, text) {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            if (state === 'pass') {
+                el.className = 'font-bold text-emerald-600';
+                el.innerHTML = `<i class="fa-solid fa-circle-check mr-1"></i>${text || 'Verified'}`;
+            } else if (state === 'fail') {
+                el.className = 'font-bold text-rose-600';
+                el.innerHTML = `<i class="fa-solid fa-circle-xmark mr-1"></i>${text || 'Failed'}`;
+            } else {
+                el.className = 'font-bold text-amber-600';
+                el.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1"></i>${text || 'Checking'}`;
+            }
+        }
+
+        function resetSpoofChecks() {
+            const badge = document.getElementById('spoofBadge');
+            if (badge) {
+                badge.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200';
+                badge.innerText = 'Checking...';
+            }
+            ['checkLiveFace', 'checkFaceMeasure', 'checkDbMatch'].forEach((id) => {
+                const el = document.getElementById(id);
+                if (el) {
+                    el.className = 'font-bold text-slate-400';
+                    el.innerHTML = '<i class="fa-regular fa-circle mr-1"></i>Pending';
+                }
+            });
+        }
+
+        function showConfirmedResult(studentInfo, fallbackSubject) {
+            resultBannerTone = 'confirmed';
+            document.getElementById('resultIdleState').classList.add('hidden');
+            document.getElementById('resultDeniedState').classList.add('hidden');
+            const confBox = document.getElementById('resultConfirmedState');
+            confBox.classList.remove('hidden');
+
+            const fullName = (studentInfo && (studentInfo.full_name || studentInfo.name)) || 'Recognized Student';
+            const studentId = (studentInfo && studentInfo.student_id) || 'N/A';
+            const subj = (studentInfo && studentInfo.subject) || fallbackSubject || 'General';
+            const status = (studentInfo && studentInfo.status) || 'Present';
+            const timeIn = (studentInfo && studentInfo.time_in) || new Date().toLocaleTimeString();
+            const conf = (studentInfo && typeof studentInfo.confidence !== 'undefined') ? `${studentInfo.confidence}%` : 'Verified';
+
+            document.getElementById('resStudentName').innerText = fullName;
+            document.getElementById('resStudentId').innerText = studentId;
+            document.getElementById('resSubject').innerText = subj;
+            document.getElementById('resTime').innerText = timeIn;
+            document.getElementById('resConfidence').innerText = conf;
+            const badge = document.getElementById('resStatusBadge');
+            badge.innerText = status.toUpperCase();
+            badge.className = status === 'Late'
+                ? 'text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-amber-500 text-white'
+                : 'text-[10px] font-extrabold px-2.5 py-0.5 rounded-full bg-emerald-600 text-white';
+        }
+
+        function showDeniedResult(reasonText) {
+            resultBannerTone = 'denied';
+            document.getElementById('resultIdleState').classList.add('hidden');
+            document.getElementById('resultConfirmedState').classList.add('hidden');
+            const deniedBox = document.getElementById('resultDeniedState');
+            deniedBox.classList.remove('hidden');
+            document.getElementById('deniedReason').innerText = reasonText || 'Face mismatch or measurement check failed.';
+        }
+
+        function computeFrameDiff(videoElem) {
+            const tempCanvas = document.createElement('canvas');
+            tempCanvas.width = 64;
+            tempCanvas.height = 48;
+            const tctx = tempCanvas.getContext('2d');
+            tctx.drawImage(videoElem, 0, 0, 64, 48);
+            const data = tctx.getImageData(0, 0, 64, 48).data;
+            const gray = new Uint8Array(64 * 48);
+            for (let i = 0, j = 0; i < data.length; i += 4, j++) {
+                gray[j] = (data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114) | 0;
+            }
+            if (!previousFrameSample) {
+                previousFrameSample = gray;
+                return null;
+            }
+            let sumDiff = 0;
+            for (let k = 0; k < gray.length; k++) {
+                sumDiff += Math.abs(gray[k] - previousFrameSample[k]);
+            }
+            previousFrameSample = gray;
+            return sumDiff / gray.length;
+        }
+
+        async function startCameraStream() {
+            const videoElem = document.getElementById('videoElement');
+            const statusText = document.getElementById('scannerStatusText');
+            previousFrameSample = null;
+            resultBannerTone = null;
+            
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                alert("Hindi suportado ng browser ang camera access.");
+                return;
+            }
+
+            await loadFaceModelsIfNeeded();
+
+            navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480 } })
+            .then(stream => {
+                if (mediaStream) {
+                    mediaStream.getTracks().forEach(track => track.stop());
+                }
+                mediaStream = stream;
+                videoElem.srcObject = stream;
+                videoElem.play();
+                statusText.innerText = "CAMERA ACTIVE. TUMAPAT SA CAMERA UPANG MASUKAT ANG MUKHA.";
+                statusText.className = "inline-block bg-slate-900/85 backdrop-blur-md text-white px-4 py-2 rounded-full text-[11px] font-bold tracking-wider uppercase border border-white/20 shadow-md";
+                startLiveFaceTracking();
+            })
+            .catch(() => {
+                alert("Hindi mabuksan ang camera. Pakitingnan ang browser permissions.");
+            });
+        }
+
+        function stopCameraStream() {
+            if (resetTimer) {
+                clearTimeout(resetTimer);
+                resetTimer = null;
+            }
+            isScanning = false;
+            previousFrameSample = null;
+            resultBannerTone = null;
+            stopLiveFaceTracking();
+            setScanButtonLoading(false);
+            const overlay = document.getElementById('measuringOverlay');
+            if (overlay) overlay.classList.add('hidden');
+
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+            const videoElem = document.getElementById('videoElement');
+            videoElem.srcObject = null;
+
+            const box = document.getElementById('scannerBox');
+            const statusText = document.getElementById('scannerStatusText');
+            box.className = "relative w-full max-w-xl aspect-video bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center border-4 border-rose-400/90 transition-all duration-300 shadow-lg";
+            statusText.innerText = "CAMERA STOPPED. BUKSAN MUNA ANG CAMERA.";
+            statusText.className = "inline-block bg-slate-900/85 backdrop-blur-md text-white px-4 py-2 rounded-full text-[11px] font-bold tracking-wider uppercase border border-white/20 shadow-md";
+        }
+
+        async function recordAttendanceWithCamera() {
+            if (isScanning) return;
+
+            const subjectVal = document.getElementById('attendanceSubject').value.trim();
+
+            if (!subjectVal) {
+                playSound('error');
+                showDeniedResult("Mangyaring piliin o ilagay muna ang pangalan ng Subject bago mag-record ng attendance.");
+                return;
+            }
+
+            const videoElem = document.getElementById('videoElement');
+            if (!mediaStream || !videoElem.srcObject || videoElem.readyState < 2) {
+                playSound('error');
+                showDeniedResult("Naka-close ang camera! Pindutin muna ang 'Start Camera' bago mag-record ng attendance.");
+                return;
+            }
+
+            if (modelsLoaded && !faceDetectedNow) {
+                playSound('error');
+                showDeniedResult("Walang mukha na nakatapat sa camera. Tumapat muna sa camera para masukat ang mukha.");
+                return;
+            }
+
+            isScanning = true;
+            setScanButtonLoading(true);
+            resetSpoofChecks();
+            setMeasuringProgress(25, 'Checking Live Frame...');
+            updateSpoofCheckItem('checkLiveFace', 'loading', 'Scanning');
+
+            const diff1 = computeFrameDiff(videoElem);
+            await new Promise((r) => setTimeout(r, 200));
+            const diff2 = computeFrameDiff(videoElem);
+
+            setMeasuringProgress(60, 'Measuring Facial Proportions...');
+            const motionScore = (diff1 !== null && diff2 !== null) ? Math.max(diff1, diff2) : 2.0;
+            if (motionScore < 0.35) {
+                updateSpoofCheckItem('checkLiveFace', 'fail', 'Static Frame');
+                updateSpoofCheckItem('checkFaceMeasure', 'fail', 'Hold Live');
+                updateSpoofCheckItem('checkDbMatch', 'fail', 'Skipped');
+                const badge = document.getElementById('spoofBadge');
+                if (badge) {
+                    badge.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+                    badge.innerText = 'Alert';
+                }
+                playSound('error');
+                showDeniedResult("Walang sapat na live motion ang nakita. Bahagyang igalaw ang ulo o tumapat nang live sa camera.");
+                isScanning = false;
+                setScanButtonLoading(false);
+                return;
+            }
+
+            updateSpoofCheckItem('checkLiveFace', 'pass', 'Live');
+            updateSpoofCheckItem('checkFaceMeasure', 'pass', 'Measured');
+            updateSpoofCheckItem('checkDbMatch', 'loading', 'Matching');
+            setMeasuringProgress(88, 'Matching Measurement & Face...');
+
+            const canvas = document.createElement('canvas');
+            canvas.width = videoElem.videoWidth || 640;
+            canvas.height = videoElem.videoHeight || 480;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(videoElem, 0, 0, canvas.width, canvas.height);
+            const imageDataUrl = canvas.toDataURL('image/jpeg', 0.9);
+
+            fetch('/api/mark-attendance', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    subject: subjectVal,
+                    image: imageDataUrl,
+                    face_measurement: latestFaceMeasurement
+                })
+            })
+            .then(res => res.json())
+            .then(data => {
+                setMeasuringProgress(100, 'Complete');
+                const box = document.getElementById('scannerBox');
+                const statusText = document.getElementById('scannerStatusText');
+                const badge = document.getElementById('spoofBadge');
+
+                if (data.success) {
+                    updateSpoofCheckItem('checkDbMatch', 'pass', 'Matched');
+                    if (badge) {
+                        badge.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200';
+                        badge.innerText = 'Passed';
+                    }
+
+                    const stInfo = data.student || {};
+                    const statusVal = stInfo.status || data.status || 'Present';
+                    const studentLabel = stInfo.full_name || data.full_name || data.student_name || 'Recognized';
+
+                    playSound('success');
+                    box.className = "relative w-full max-w-xl aspect-video bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center border-4 border-emerald-500 transition-all duration-300 shadow-lg";
+                    statusText.innerText = (statusVal === 'Late' ? "LATE ATTENDANCE RECORDED!" : "ATTENDANCE CONFIRMED!");
+                    statusText.className = "inline-block bg-emerald-600 text-white px-4 py-2 rounded-full text-[11px] font-bold tracking-wider uppercase border border-white/20 shadow-md";
+
+                    showConfirmedResult(stInfo, subjectVal);
+
+                    const recentList = document.getElementById('recentScansList');
+                    if (recentList.querySelector('.italic')) recentList.innerHTML = '';
+                    const item = document.createElement('div');
+                    item.className = "p-2.5 bg-emerald-50/90 border border-emerald-200/70 rounded-xl flex justify-between items-center text-emerald-900 font-medium shadow-2xs";
+                    item.innerHTML = `<span><strong class="text-emerald-700">${subjectVal}</strong> - ${studentLabel} (${statusVal})</span> <span class="text-[10px] bg-emerald-200/80 text-emerald-800 font-bold px-2 py-0.5 rounded-full">${statusVal}</span>`;
+                    recentList.prepend(item);
+
+                    if (resetTimer) clearTimeout(resetTimer);
+                    resetTimer = setTimeout(() => {
+                        if (!mediaStream) return;
+                        resultBannerTone = null;
+                        box.className = "relative w-full max-w-xl aspect-video bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center border-4 border-rose-400/90 transition-all duration-300 shadow-lg";
+                        statusText.innerText = "CAMERA ACTIVE. TUMAPAT SA CAMERA UPANG MASUKAT ANG MUKHA.";
+                        statusText.className = "inline-block bg-slate-900/85 backdrop-blur-md text-white px-4 py-2 rounded-full text-[11px] font-bold tracking-wider uppercase border border-white/20 shadow-md";
+                    }, 3500);
+                } else {
+                    updateSpoofCheckItem('checkDbMatch', 'fail', 'No Match');
+                    if (badge) {
+                        badge.className = 'text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200';
+                        badge.innerText = 'Denied';
+                    }
+
+                    playSound('error');
+                    box.className = "relative w-full max-w-xl aspect-video bg-slate-900 rounded-2xl overflow-hidden flex items-center justify-center border-4 border-rose-500 transition-all duration-300 shadow-lg";
+                    statusText.innerText = "ACCESS DENIED / FACE MISMATCH";
+                    statusText.className = "inline-block bg-rose-600 text-white px-4 py-2 rounded-full text-[11px] font-bold tracking-wider uppercase border border-white/20 shadow-md";
+
+                    showDeniedResult(data.message || "Face mismatch or measurement check failed.");
+                }
+            })
+            .catch(err => {
+                console.error("Error:", err);
+                updateSpoofCheckItem('checkDbMatch', 'fail', 'Error');
+                playSound('error');
+                showDeniedResult("Error connecting to server.");
+            })
+            .finally(() => {
+                isScanning = false;
+                setScanButtonLoading(false);
+            });
+        }
+
+        window.addEventListener('beforeunload', () => {
+            stopLiveFaceTracking();
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+            }
+        });
+    </script>
+</body>
+</html>

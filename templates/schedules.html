@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BSCS Class Schedules - CETC Department</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap');
+        
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background: linear-gradient(135deg, #f8fafc 0%, #fff5f7 50%, #f0f9ff 100%);
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.92);
+            backdrop-filter: blur(14px);
+            -webkit-backdrop-filter: blur(14px);
+            border: 1px solid rgba(226, 232, 240, 0.85);
+            box-shadow: 0 8px 24px -6px rgba(15, 23, 42, 0.04), 0 2px 6px -1px rgba(244, 63, 94, 0.04);
+            transition: all 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .glass-card:hover {
+            box-shadow: 0 16px 30px -8px rgba(244, 63, 94, 0.10), 0 4px 10px -2px rgba(14, 165, 233, 0.06);
+            border-color: rgba(251, 113, 133, 0.45);
+        }
+
+        .custom-scroll::-webkit-scrollbar {
+            width: 5px;
+            height: 5px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1;
+            border-radius: 9999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #fb7185;
+        }
+    </style>
+</head>
+<body class="text-slate-700 min-h-screen flex flex-col selection:bg-rose-500 selection:text-white">
+
+    <!-- TOP NAVBAR -->
+    <header class="w-full py-4 px-6 lg:px-8 border-b border-slate-200/80 flex flex-wrap justify-between items-center gap-3 backdrop-blur-md bg-white/85 sticky top-0 z-30 shadow-xs">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-2xl bg-gradient-to-tr from-rose-500 to-pink-500 flex items-center justify-center text-white shadow-sm shadow-rose-200">
+                <i class="fa-solid fa-calendar-days text-lg"></i>
+            </div>
+            <div>
+                <h1 class="font-extrabold text-sm tracking-tight text-slate-800">CETC Department Portal</h1>
+                <p class="text-[11px] text-rose-500 font-semibold">BSCS Class Schedules (1st - 4th Year)</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 flex-wrap">
+            <button type="button" onclick="openScheduleModal()" class="px-4 py-2.5 rounded-xl bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white text-xs font-bold transition shadow-sm shadow-rose-200 flex items-center gap-2 cursor-pointer active:scale-95">
+                <i class="fa-solid fa-plus"></i> Add Schedule
+            </button>
+            <a href="{{ url_for('students') }}" class="px-3.5 py-2.5 rounded-xl bg-rose-50/80 hover:bg-rose-100/80 border border-rose-200/70 text-rose-600 text-xs font-bold transition flex items-center gap-2">
+                <i class="fa-solid fa-users-rectangle"></i> Student Directory
+            </a>
+            <a href="{{ url_for('dashboard') }}" class="px-3.5 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200/90 text-slate-700 text-xs font-bold transition flex items-center gap-2 shadow-2xs">
+                <i class="fa-solid fa-arrow-left text-rose-500"></i> Dashboard
+            </a>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-6 lg:p-10 space-y-10">
+
+        {% set sections_list = [
+            ('1st Year BSCS', ['BSCS 1-A', 'BSCS 1-B', 'BSCS 1-C']),
+            ('2nd Year BSCS', ['BSCS 2-A', 'BSCS 2-B', 'BSCS 2-C']),
+            ('3rd Year BSCS', ['BSCS 3-A', 'BSCS 3-B', 'BSCS 3-C']),
+            ('4th Year BSCS', ['BSCS 4-A', 'BSCS 4-B', 'BSCS 4-C'])
+        ] %}
+
+        {% for year_title, sec_array in sections_list %}
+        <div class="space-y-4">
+            <div class="flex flex-wrap items-center gap-3 border-b border-slate-200/80 pb-3">
+                <h2 class="text-lg font-black text-slate-800 tracking-tight flex items-center gap-2.5">
+                    <i class="fa-solid fa-graduation-cap text-rose-500"></i> {{ year_title }}
+                </h2>
+                <span class="text-[10px] bg-rose-50 text-rose-600 px-3 py-1 rounded-full border border-rose-200/70 uppercase tracking-wider font-extrabold">BSCS Sections</span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                {% for section_name in sec_array %}
+                <div class="glass-card rounded-2xl p-5 flex flex-col justify-between">
+                    <div>
+                        <div class="flex justify-between items-center mb-4 pb-3 border-b border-slate-100">
+                            <span class="font-extrabold text-rose-600 text-xs tracking-wide uppercase">{{ section_name }}</span>
+                            {% set sec_scheds = schedules | selectattr('year_level', 'equalto', section_name) | list %}
+                            <span class="text-[10px] bg-slate-100 px-2.5 py-1 rounded-full text-slate-500 border border-slate-200/70 font-bold">{{ sec_scheds | length }} Subjects</span>
+                        </div>
+
+                        <div class="space-y-2.5 max-h-64 overflow-y-auto pr-1 custom-scroll">
+                            {% if sec_scheds %}
+                                {% for sched in sec_scheds %}
+                                <div class="bg-slate-50/90 border border-slate-200/70 p-3 rounded-xl flex flex-col gap-1.5 hover:border-rose-300 hover:bg-rose-50/30 transition">
+                                    <div class="flex justify-between items-start gap-2">
+                                        <p class="text-xs font-bold text-slate-800">
+                                            {{ sched.subject_name or sched.course }}
+                                        </p>
+                                        <div class="flex items-center gap-1.5 shrink-0">
+                                            <span class="text-[9px] bg-rose-50 text-rose-600 px-2 py-0.5 rounded-md font-mono border border-rose-200/70 uppercase font-extrabold">
+                                                {{ sched.schedule_days }}
+                                            </span>
+                                            <button
+                                                type="button"
+                                                onclick="deleteSchedule({{ sched.id }})"
+                                                title="Delete Schedule"
+                                                class="text-[10px] bg-rose-50 hover:bg-rose-600 text-rose-600 hover:text-white px-2 py-0.5 rounded-md border border-rose-200/80 transition cursor-pointer"
+                                            >
+                                                <i class="fa-solid fa-trash"></i>
+                                            </button>
+                                        </div>
+                                    </div>
+                                    <div class="flex items-center gap-1.5 text-[11px] text-slate-500 font-mono">
+                                        <i class="fa-regular fa-clock text-rose-500"></i>
+                                        <span>{{ sched.start_time.strftime('%I:%M %p') }} - {{ sched.end_time.strftime('%I:%M %p') }}</span>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                <p class="text-xs text-slate-400 italic text-center py-6">No schedule assigned yet.</p>
+                            {% endif %}
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+
+    </main>
+
+    <!-- ADD SCHEDULE MODAL -->
+    <div id="scheduleModal" class="fixed inset-0 bg-slate-900/40 backdrop-blur-xs hidden items-center justify-center z-50 p-4">
+        <div class="glass-card bg-white rounded-3xl shadow-2xl max-w-md w-full overflow-hidden flex flex-col border border-rose-200/80">
+            <div class="bg-gradient-to-r from-rose-50 via-pink-50/70 to-white p-6 border-b border-rose-100 flex justify-between items-center">
+                <h2 class="text-xs font-extrabold text-slate-800 flex items-center gap-2 uppercase tracking-wider">
+                    <i class="fa-solid fa-calendar-plus text-rose-500"></i> Add BSCS Schedule
+                </h2>
+                <button type="button" onclick="closeScheduleModal()" class="text-slate-400 hover:text-rose-600 p-2 rounded-full transition cursor-pointer">
+                    <i class="fa-solid fa-xmark text-sm"></i>
+                </button>
+            </div>
+
+            <div class="p-6 space-y-4 text-slate-600">
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">BSCS Section</label>
+                    <select id="schedSection" class="w-full px-4 py-3 bg-slate-50/80 border border-slate-200 rounded-2xl text-xs text-slate-800 focus:outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 font-semibold">
+                        <option value="BSCS 1-A">BSCS 1-A</option>
+                        <option value="BSCS 1-B">BSCS 1-B</option>
+                        <option value="BSCS 1-C">BSCS 1-C</option>
+                        <option value="BSCS 2-A">BSCS 2-A</option>
+                        <option value="BSCS 2-B">BSCS 2-B</option>
+                        <option value="BSCS 2-C">BSCS 2-C</option>
+                        <option value="BSCS 3-A">BSCS 3-A</option>
+                        <option value="BSCS 3-B">BSCS 3-B</option>
+                        <option value="BSCS 3-C">BSCS 3-C</option>
+                        <option value="BSCS 4-A">BSCS 4-A</option>
+                        <option value="BSCS 4-B">BSCS 4-B</option>
+                        <option value="BSCS 4-C">BSCS 4-C</option>
+                    </select>
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Subject Name / Code</label>
+                    <input type="text" id="schedCourse" placeholder="e.g. CS Elective 3" class="w-full px-4 py-3 bg-slate-50/80 border border-slate-200 rounded-2xl text-xs text-slate-800 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 font-semibold">
+                </div>
+
+                <div>
+                    <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Schedule Days</label>
+                    <select id="schedDays" class="w-full px-4 py-3 bg-slate-50/80 border border-slate-200 rounded-2xl text-xs text-slate-800 focus:outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 font-semibold">
+                        <option value="MWF">MWF (Monday, Wednesday, Friday)</option>
+                        <option value="TTH">TTH (Tuesday, Thursday)</option>
+                        <option value="Mon-Fri">Mon-Fri (Monday to Friday)</option>
+                        <option value="Saturday">Saturday</option>
+                    </select>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">Start Time</label>
+                        <input type="time" id="schedStartTime" class="w-full px-4 py-3 bg-slate-50/80 border border-slate-200 rounded-2xl text-xs text-slate-800 focus:outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 font-semibold">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-extrabold uppercase tracking-wider text-slate-400 mb-1.5">End Time</label>
+                        <input type="time" id="schedEndTime" class="w-full px-4 py-3 bg-slate-50/80 border border-slate-200 rounded-2xl text-xs text-slate-800 focus:outline-none focus:bg-white focus:border-rose-500 focus:ring-2 focus:ring-rose-500/15 font-semibold">
+                    </div>
+                </div>
+            </div>
+
+            <div class="bg-slate-50/90 p-5 border-t border-slate-100 flex justify-end gap-3">
+                <button type="button" onclick="closeScheduleModal()" class="px-4 py-2.5 bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 rounded-xl text-xs font-bold transition cursor-pointer">
+                    Cancel
+                </button>
+                <button type="button" onclick="saveSchedule()" class="px-5 py-2.5 bg-gradient-to-r from-rose-500 to-pink-500 hover:from-rose-600 hover:to-pink-600 text-white rounded-xl text-xs font-bold shadow-sm shadow-rose-200 transition cursor-pointer">
+                    Save Schedule
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function openScheduleModal() {
+            const modal = document.getElementById('scheduleModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeScheduleModal() {
+            const modal = document.getElementById('scheduleModal');
+            modal.classList.remove('flex');
+            modal.classList.add('hidden');
+        }
+
+        function saveSchedule() {
+            const year_level = document.getElementById('schedSection').value;
+            const subject_name = document.getElementById('schedCourse').value.trim();
+            const schedule_days = document.getElementById('schedDays').value;
+            const start_time = document.getElementById('schedStartTime').value;
+            const end_time = document.getElementById('schedEndTime').value;
+
+            if (!subject_name || !start_time || !end_time) {
+                alert("Please fill in all required fields.");
+                return;
+            }
+
+            fetch('/api/schedule/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    year_level,
+                    section: year_level,
+                    subject_name,
+                    course: 'BSCS',
+                    schedule_days,
+                    start_time,
+                    end_time
+                })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert(data.message);
+                    location.reload();
+                } else {
+                    alert("Error: " + data.message);
+                }
+            })
+            .catch(err => {
+                alert("Network error: " + err);
+            });
+        }
+
+        function deleteSchedule(scheduleId) {
+            if (!confirm("Sigurado ka bang gusto mong i-delete ang schedule na ito?")) {
+                return;
+            }
+
+            fetch(`/api/schedule/delete/${scheduleId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    alert(data.message);
+                    location.reload();
+                } else {
+                    alert("Error: " + (data.message || "Hindi na-delete ang schedule."));
+                }
+            })
+            .catch(err => {
+                alert("Network error: " + err);
+            });
+        }
+    </script>
+</body>
+</html>
