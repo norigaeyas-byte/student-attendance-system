@@ -305,12 +305,21 @@ def ensure_schema_columns():
     conn = sqlite3.connect(db_path)
     try:
         cur = conn.cursor()
+
         cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='class_schedule'")
         if cur.fetchone():
             cur.execute("PRAGMA table_info(class_schedule)")
             cols = [row[1] for row in cur.fetchall()]
             if 'section' not in cols:
                 cur.execute("ALTER TABLE class_schedule ADD COLUMN section VARCHAR(50) NOT NULL DEFAULT 'BSCS 1-A'")
+                conn.commit()
+
+        cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='user'")
+        if cur.fetchone():
+            cur.execute("PRAGMA table_info(user)")
+            user_cols = [row[1] for row in cur.fetchall()]
+            if 'email' not in user_cols:
+                cur.execute("ALTER TABLE user ADD COLUMN email VARCHAR(120)")
                 conn.commit()
     finally:
         conn.close()
@@ -341,22 +350,29 @@ def login():
     if current_user.is_authenticated:
         return redirect(url_for('dashboard'))
     if request.method == 'POST':
-        user = User.query.filter((User.username == request.form.get('username')) | (User.email == request.form.get('username'))).first()
-        if user and bcrypt.check_password_hash(user.password, request.form.get('password')):
+        email_input = (request.form.get('email') or request.form.get('username') or '').strip().lower()
+        password_input = request.form.get('password') or ''
+
+        user = User.query.filter(
+            (User.email.ilike(email_input)) | (User.username.ilike(email_input))
+        ).first()
+
+        if user and bcrypt.check_password_hash(user.password, password_input):
             login_user(user)
             return redirect(url_for('dashboard'))
-        flash("Invalid credentials.", "danger")
+        flash("Invalid email or password.", "danger")
     return render_template('login.html')
 
 
 @app.route('/register-account', methods=['POST'])
 def register_account():
-    username = request.form.get('username', '').strip()
+    email = (request.form.get('email') or '').strip().lower()
     password = request.form.get('password', '')
     role = request.form.get('role', 'Student')
 
-    if len(username) < 5:
-        flash("Username must be at least 5 characters long.", "danger")
+    email_regex = r"^[^\s@]+@[^\s@]+\.[^\s@]+$"
+    if not re.match(email_regex, email):
+        flash("Please enter a valid email address.", "danger")
         return redirect(url_for('login'))
 
     strong_pass_regex = r"^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,}$"
@@ -364,23 +380,35 @@ def register_account():
         flash("Password is too weak. Must contain Uppercase, Lowercase, Number, Special Character, and 8+ characters.", "danger")
         return redirect(url_for('login'))
 
-    existing_user = User.query.filter_by(username=username).first()
+    existing_user = User.query.filter(
+        (User.email.ilike(email)) | (User.username.ilike(email))
+    ).first()
     if existing_user:
-        flash("Username is already taken. Please choose another one.", "danger")
+        flash("Email is already registered. Please log in or use another email.", "danger")
         return redirect(url_for('login'))
 
+    base_username = re.sub(r'[^a-zA-Z0-9_]', '_', email.split('@')[0])[:40] or 'user'
+    candidate_username = base_username
+    counter = 1
+    while User.query.filter_by(username=candidate_username).first() is not None:
+        candidate_username = f"{base_username[:35]}_{counter}"
+        counter += 1
+
     hashed_password = bcrypt.generate_password_hash(password).decode('utf-8')
+    display_name = email.split('@')[0].replace('.', ' ').replace('_', ' ').title()
+
     new_user = User(
-        username=username,
+        username=candidate_username,
+        email=email,
         password=hashed_password,
         role=role,
-        full_name=username.capitalize()
+        full_name=display_name
     )
 
     try:
         db.session.add(new_user)
         db.session.commit()
-        flash("Account created successfully! You can now log in.", "success")
+        flash("Account created successfully! You can now log in using your email.", "success")
     except Exception as e:
         db.session.rollback()
         flash(f"Error creating account: {str(e)}", "danger")
@@ -1095,14 +1123,19 @@ with app.app_context():
     db.create_all()
     ensure_schema_columns()
     clean_non_student_records()
-    if not User.query.filter_by(username='admin').first():
+    admin_user = User.query.filter_by(username='admin').first()
+    if not admin_user:
         admin_user = User(
             username='admin',
+            email='admin@cetc.local',
             password=bcrypt.generate_password_hash('Admin@123').decode('utf-8'),
             role='Administrator',
             full_name='CETC System Administrator'
         )
         db.session.add(admin_user)
+        db.session.commit()
+    elif not admin_user.email:
+        admin_user.email = 'admin@cetc.local'
         db.session.commit()
 
 
