@@ -95,8 +95,8 @@
                     <input type="hidden" name="role" id="selected_role" value="Administrator">
 
                     <div class="relative">
-                        <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400"><i class="fa-solid fa-user text-sm"></i></span>
-                        <input type="text" name="username" required class="custom-input w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-red-600 transition-all placeholder:text-slate-400" placeholder="Username">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400"><i class="fa-solid fa-envelope text-sm"></i></span>
+                        <input type="email" name="email" required class="custom-input w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-red-600 transition-all placeholder:text-slate-400" placeholder="Email Address">
                     </div>
 
                     <div class="relative">
@@ -136,8 +136,8 @@
 
                 <form method="POST" action="{{ url_for('register_account') }}" onsubmit="return validateRegisterForm()" class="space-y-3">
                     <div class="relative">
-                        <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400"><i class="fa-solid fa-user text-sm"></i></span>
-                        <input type="text" id="reg-username" name="username" required minlength="5" class="custom-input w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-red-600 transition-all placeholder:text-slate-400" placeholder="Username (Min. 5 chars)">
+                        <span class="absolute inset-y-0 left-0 flex items-center pl-3.5 text-slate-400"><i class="fa-solid fa-envelope text-sm"></i></span>
+                        <input type="email" id="reg-email" name="email" required class="custom-input w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-sm text-slate-800 focus:outline-none focus:border-red-600 transition-all placeholder:text-slate-400" placeholder="Email Address">
                     </div>
 
                     <div class="relative">
@@ -256,11 +256,12 @@
         }
 
         function validateRegisterForm() {
-            let username = document.getElementById('reg-username').value;
+            let email = document.getElementById('reg-email').value.trim();
             let pass = document.getElementById('reg-password').value;
 
-            if (username.length < 5) {
-                alert('Ang username ay dapat hindi bababa sa 5 characters.');
+            let emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(email)) {
+                alert('Mangyaring maglagay ng wastong email address.');
                 return false;
             }
 
