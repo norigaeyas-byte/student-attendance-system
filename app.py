@@ -157,6 +157,8 @@ def assess_frame_liveness_and_quality(img_bgr, face_location=None):
 
 
 def compute_server_face_measurement(rgb_img, face_location):
+    if face_recognition is None:
+        return None
     try:
         landmarks_list = face_recognition.face_landmarks(rgb_img, face_locations=[face_location])
         if not landmarks_list:
@@ -659,6 +661,12 @@ def register_face():
 @role_required('Administrator')
 def api_register_face():
     try:
+        if face_recognition is None:
+            return jsonify({
+                'success': False,
+                'message': 'Face recognition library is not available on the server.'
+            }), 500
+
         data = request.get_json() or {}
         student_id = (data.get('student_id') or '').strip()
         first_name = (data.get('first_name') or '').strip()
@@ -670,38 +678,63 @@ def api_register_face():
         images_list = data.get('images') if isinstance(data.get('images'), list) else []
 
         if not all([student_id, first_name, last_name]) or (not image_data and not images_list):
-            return jsonify({'success': False, 'message': 'Student ID, First Name, Last Name, and Face Image are required.'}), 400
+            return jsonify({
+                'success': False,
+                'message': 'Student ID, First Name, Last Name, and Face Image are required.'
+            }), 400
 
         candidate_frames = images_list if images_list else [image_data]
         valid_encodings = []
         primary_img_bgr = None
         primary_measurement = None
+        last_reject_reason = None
 
         for frame_b64 in candidate_frames:
             img_bgr = decode_base64_image(frame_b64)
             if img_bgr is None:
+                last_reject_reason = 'Invalid or empty camera frame.'
                 continue
 
             rgb_img = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
-            face_locations = face_recognition.face_locations(rgb_img, model='hog')
+            try:
+                face_locations = face_recognition.face_locations(rgb_img, model='hog')
+            except Exception:
+                last_reject_reason = 'Unable to scan face on the frame. Please try again.'
+                continue
+
+            if not face_locations:
+                last_reject_reason = 'No face detected in the captured frame. Face the camera directly.'
+                continue
 
             if len(face_locations) > 1:
-                return jsonify({'success': False, 'message': 'Multiple faces detected. Only one student should be in front of the camera during registration.'}), 400
+                return jsonify({
+                    'success': False,
+                    'message': 'Multiple faces detected. Only one student should be in front of the camera during registration.'
+                }), 400
 
-            if len(face_locations) == 1:
-                valid_frame, quality_msg = assess_frame_liveness_and_quality(img_bgr, face_locations[0])
-                if not valid_frame:
-                    return jsonify({'success': False, 'message': quality_msg}), 400
+            valid_frame, quality_msg = assess_frame_liveness_and_quality(img_bgr, face_locations[0])
+            if not valid_frame:
+                last_reject_reason = quality_msg
+                continue
 
+            try:
                 encs = face_recognition.face_encodings(rgb_img, known_face_locations=face_locations)
-                if encs:
-                    valid_encodings.append(encs[0])
-                    if primary_img_bgr is None:
-                        primary_img_bgr = img_bgr
-                        primary_measurement = compute_server_face_measurement(rgb_img, face_locations[0])
+            except Exception:
+                encs = None
+
+            if encs and encs[0] is not None:
+                valid_encodings.append(encs[0])
+                if primary_img_bgr is None:
+                    primary_img_bgr = img_bgr
+                    primary_measurement = compute_server_face_measurement(rgb_img, face_locations[0])
+            else:
+                last_reject_reason = 'Unable to extract facial features. Try better lighting.'
 
         if primary_img_bgr is None or not valid_encodings:
-            return jsonify({'success': False, 'message': 'No clear single face detected. Please face the camera squarely and try again.'}), 400
+            return jsonify({
+                'success': False,
+                'message': last_reject_reason or 'No clear single face detected. Please face the camera squarely and try again.'
+            }), 400
 
         avg_embedding = np.mean(np.array(valid_encodings, dtype=np.float64), axis=0)
         embedding_json = json.dumps(avg_embedding.tolist())
@@ -759,6 +792,12 @@ def api_register_face():
 @role_required('Administrator', 'Teacher')
 def api_mark_attendance():
     try:
+        if face_recognition is None:
+            return jsonify({
+                'success': False,
+                'message': 'Face recognition library is not available on the server.'
+            }), 500
+
         data = request.get_json() or {}
         image_data = data.get('image')
         subject = normalize_scanner_subject(data.get('subject') or 'General') or 'General'
@@ -790,7 +829,7 @@ def api_mark_attendance():
             return jsonify({'success': False, 'message': quality_msg}), 200
 
         live_encodings = face_recognition.face_encodings(rgb_img, known_face_locations=face_locations)
-        if not live_encodings:
+        if not live_encodings or live_encodings[0] is None:
             return jsonify({'success': False, 'message': 'Unable to encode face features.'}), 200
 
         live_enc = live_encodings[0]
@@ -1008,7 +1047,7 @@ def api_update_student(student_id):
         student.is_active = True
 
         img_str = (data.get('image') or data.get('photo_base64') or '').strip()
-        if img_str:
+        if img_str and face_recognition is not None:
             img_bgr = decode_base64_image(img_str)
             if img_bgr is not None:
                 rgb_img = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
@@ -1016,7 +1055,7 @@ def api_update_student(student_id):
                 if len(face_locations) > 1:
                     return jsonify({'success': False, 'message': 'Multiple faces detected. Only 1 face allowed.'}), 400
                 encs = face_recognition.face_encodings(rgb_img, known_face_locations=face_locations if face_locations else None, num_jitters=2)
-                if encs:
+                if encs and encs[0] is not None:
                     photo_filename = f"{student.student_id}.jpg"
                     photo_abs_path = os.path.join(app.config['UPLOAD_FOLDER'], photo_filename)
                     cv2.imwrite(photo_abs_path, img_bgr)
