@@ -5,3 +5,4 @@ Flask-Bcrypt
 gunicorn
 numpy
 opencv-python-headless
+face_recognition
