@@ -706,13 +706,15 @@ def api_register_face():
                 last_reject_reason = 'No face detected in the captured frame. Face the camera directly.'
                 continue
 
-            if len(face_locations) > 1:
-                return jsonify({
-                    'success': False,
-                    'message': 'Multiple faces detected. Only one student should be in front of the camera during registration.'
-                }), 400
-
-            valid_frame, quality_msg = assess_frame_liveness_and_quality(img_bgr, face_locations[0])
+            ranked_faces = sorted(
+                face_locations,
+                key=lambda loc: max(0, (loc[2] - loc[0])) * max(0, (loc[1] - loc[3])),
+                reverse=True
+            )
+            primary_face = ranked_faces[0]
+            primary_area = max(1, max(0, (primary_face[2] - primary_face[0])) * max(0, (primary_face[1] - primary_face[3])))
+            face_locations = [primary_face]
+            valid_frame, quality_msg = assess_frame_liveness_and_quality(img_bgr, primary_face)
             if not valid_frame:
                 last_reject_reason = quality_msg
                 continue
@@ -821,10 +823,15 @@ def api_mark_attendance():
         if len(face_locations) == 0:
             return jsonify({'success': False, 'message': 'No face detected in live scan.'}), 200
 
-        if len(face_locations) > 1:
-            return jsonify({'success': False, 'message': 'Multiple faces detected! Only 1 person should scan at a time.'}), 200
-
-        valid_frame, quality_msg = assess_frame_liveness_and_quality(img_bgr, face_locations[0])
+        ranked_faces = sorted(
+            face_locations,
+            key=lambda loc: max(0, (loc[2] - loc[0])) * max(0, (loc[1] - loc[3])),
+            reverse=True
+        )
+        primary_face = ranked_faces[0]
+        primary_area = max(1, max(0, (primary_face[2] - primary_face[0])) * max(0, (primary_face[1] - primary_face[3])))
+        face_locations = [primary_face]
+        valid_frame, quality_msg = assess_frame_liveness_and_quality(img_bgr, primary_face)
         if not valid_frame:
             return jsonify({'success': False, 'message': quality_msg}), 200
 
@@ -1052,9 +1059,11 @@ def api_update_student(student_id):
             if img_bgr is not None:
                 rgb_img = cv2.cvtColor(img_bgr, cv2.COLOR_BGR2RGB)
                 face_locations = face_recognition.face_locations(rgb_img, model='hog')
-                if len(face_locations) > 1:
-                    return jsonify({'success': False, 'message': 'Multiple faces detected. Only 1 face allowed.'}), 400
-                encs = face_recognition.face_encodings(rgb_img, known_face_locations=face_locations if face_locations else None, num_jitters=2)
+                # Piliin ang pinakamalaking mukha sa harap kapag may tao sa likod
+                if face_locations:
+                    primary_face = max(face_locations, key=lambda loc: max(0, loc[2] - loc[0]) * max(0, loc[1] - loc[3]))
+                    face_locations = [primary_face]
+                    encs = face_recognition.face_encodings(rgb_img, known_face_locations=face_locations if face_locations else None, num_jitters=2)
                 if encs and encs[0] is not None:
                     photo_filename = f"{student.student_id}.jpg"
                     photo_abs_path = os.path.join(app.config['UPLOAD_FOLDER'], photo_filename)
@@ -1120,7 +1129,14 @@ def delete_student(student_id):
 @role_required('Administrator', 'Teacher')
 def attendance_scan():
     schedules = ClassSchedule.query.order_by(ClassSchedule.id.desc()).all()
-    return render_template('attendance_scan.html', schedules=schedules, schedule_map=get_subject_schedules_map())
+    seen = set()
+    subject_options = []
+    for s in schedules:
+        subj = (s.subject_name or '').strip()
+        if subj and subj.lower() not in seen:
+            seen.add(subj.lower())
+            subject_options.append(s)
+    return render_template('attendance_scan.html', schedules=schedules, subject_options=subject_options, schedule_map=get_subject_schedules_map())
 
 
 @app.route('/schedules')
@@ -1141,7 +1157,31 @@ def faculty():
 @login_required
 def reports():
     logs = Attendance.query.join(Student).filter(Student.is_active == True).order_by(Attendance.timestamp.desc()).all()
-    return render_template('reports.html', logs=logs)
+    grouped = {}
+    for att in logs:
+        if not att.student:
+            continue
+        sid = att.student.id
+        if sid not in grouped:
+            grouped[sid] = {
+                'student': att.student,
+                'records': [],
+                'present_count': 0,
+                'late_count': 0,
+                'absent_count': 0,
+                'month_label': att.timestamp.strftime('%B %Y') if att.timestamp else 'N/A',
+                'month_name': att.timestamp.strftime('%B %Y') if att.timestamp else 'N/A',
+            }
+        grouped[sid]['records'].append(att)
+        st = (att.status or '').strip().lower()
+        if st == 'present':
+            grouped[sid]['present_count'] += 1
+        elif st == 'late':
+            grouped[sid]['late_count'] += 1
+        elif st == 'absent':
+            grouped[sid]['absent_count'] += 1
+    attendance_summary = list(grouped.values())
+    return render_template('reports.html', logs=logs, attendance=logs, attendances=logs, attendance_summary=attendance_summary)
 
 
 @app.route('/search-engine')
@@ -1160,6 +1200,65 @@ def search_engine():
         ).all()
     return render_template('search_engine.html', query=q, results=results)
 
+
+@app.route('/api/schedule/add', methods=['POST'])
+def api_add_schedule():
+    try:
+        from datetime import datetime, time
+        data = request.get_json(silent=True) or request.form.to_dict() or {}
+        subject_name = (data.get('subject_name') or data.get('subject') or '').strip()
+        if not subject_name:
+            return jsonify({'success': False, 'error': 'Subject name is required.'}), 400
+
+        year_level = (data.get('year_level') or 'BSCS 1st Year').strip()
+        section = (data.get('section') or 'BSCS 1-A').strip()
+        course = (data.get('course') or 'BSCS').strip()
+        schedule_days = (data.get('schedule_days') or data.get('days') or 'MWF').strip()
+        teacher_name = (data.get('teacher_name') or data.get('teacher') or 'TBA').strip()
+
+        def parse_time_val(val, fallback):
+            if not val:
+                return fallback
+            s = str(val).strip()
+            for fmt in ('%H:%M:%S', '%H:%M', '%I:%M %p', '%I:%M%p'):
+                try:
+                    return datetime.strptime(s, fmt).time()
+                except ValueError:
+                    continue
+            return fallback
+
+        start_t = parse_time_val(data.get('start_time'), time(7, 30))
+        end_t = parse_time_val(data.get('end_time'), time(17, 0))
+
+        sched = ClassSchedule(
+            subject_name=subject_name,
+            year_level=year_level,
+            section=section,
+            course=course,
+            schedule_days=schedule_days,
+            start_time=start_t,
+            end_time=end_t,
+            teacher_name=teacher_name,
+        )
+        db.session.add(sched)
+        db.session.commit()
+        return jsonify({'success': True, 'id': sched.id, 'message': 'Schedule saved.'}), 201
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
+
+@app.route('/api/schedule/delete/<int:schedule_id>', methods=['POST','DELETE'])
+def api_delete_schedule(schedule_id):
+    try:
+        sched = ClassSchedule.query.get(schedule_id)
+        if not sched:
+            return jsonify({'success': False, 'error': 'Schedule not found.'}), 404
+        db.session.delete(sched)
+        db.session.commit()
+        return jsonify({'success': True, 'message': 'Schedule deleted.'}), 200
+    except Exception as e:
+        db.session.rollback()
+        return jsonify({'success': False, 'error': str(e)}), 500
 
 with app.app_context():
     db.create_all()
@@ -1180,6 +1279,40 @@ with app.app_context():
         admin_user.email = 'admin@cetc.local'
         db.session.commit()
 
+
+
+
+@app.route('/api/student/<student_id>/attendance-summary')
+@login_required
+def api_student_attendance_summary(student_id):
+    student = Student.query.filter_by(student_id=str(student_id).strip()).first()
+    if not student:
+        return jsonify({'ok': False, 'error': 'Student not found'}), 404
+
+    rows = Attendance.query.filter_by(student_db_id=student.id).order_by(Attendance.timestamp.desc()).all()
+    now = datetime.now()
+    week_cutoff = now - timedelta(days=7)
+    month_cutoff = now - timedelta(days=30)
+
+    def tally(items):
+        present = sum(1 for r in items if (r.status or '').strip().lower() == 'present')
+        late = sum(1 for r in items if (r.status or '').strip().lower() == 'late')
+        absent = sum(1 for r in items if (r.status or '').strip().lower() == 'absent')
+        return {'present': present, 'late': late, 'absent': absent, 'total': len(items)}
+
+    weekly_rows = [r for r in rows if r.timestamp and r.timestamp >= week_cutoff]
+    monthly_rows = [r for r in rows if r.timestamp and r.timestamp >= month_cutoff]
+
+    return jsonify({
+        'ok': True,
+        'student_id': student.student_id,
+        'full_name': f"{student.first_name or ''} {student.last_name or ''}".strip(),
+        'course_section': f"{student.course or ''} {student.year_section or ''}".strip(),
+        'weekly': tally(weekly_rows),
+        'monthly': tally(monthly_rows),
+        'latest_date': rows[0].timestamp.strftime('%Y-%m-%d') if rows and rows[0].timestamp else None,
+        'latest_time': rows[0].timestamp.strftime('%I:%M %p') if rows and rows[0].timestamp else None,
+    })
 
 if __name__ == '__main__':
     app.run(debug=True, host='0.0.0.0', port=5000)
